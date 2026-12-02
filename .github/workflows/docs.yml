@@ -101,7 +101,9 @@ jobs:
             VERSION="${GITHUB_REF_NAME#v}"
             mike deploy --push --update-aliases "$VERSION" latest
           else
-            mike deploy --push dev latest
+            # Main deploys the dev docs. The latest alias belongs to the most
+            # recent release tag, so do not overwrite it on every main push.
+            mike deploy --push dev
           fi
           mike set-default --push latest
 
