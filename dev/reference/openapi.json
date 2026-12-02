@@ -8819,6 +8819,22 @@
         }
       }
     },
+    "/api/v1/setup/self-test": {
+      "get": {
+        "summary": "Self Test",
+        "operationId": "self_test_api_v1_setup_self_test_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agent-recipes": {
       "get": {
         "summary": "Recipes",
