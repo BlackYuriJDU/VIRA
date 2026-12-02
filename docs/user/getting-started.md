@@ -28,7 +28,12 @@ server and worker, pulls the model and opens the dashboard. By default that is
 
 Create your account on first run. The dashboard then shows a **Check your
 setup** card. Click **Test my setup**; it runs a real tool call and checks the
-model, Chatbot, database boundary and encryption key without a terminal.
+model, Chatbot, core modules, agent orchestration, database boundary and
+encryption key without a terminal.
+
+The separate **health banner** shows the live runtime. If it says “Needs
+attention”, use the **Run the setup check** link there; see
+[Troubleshooting](troubleshooting.md#the-dashboard-says-needs-attention).
 
 If the card reports a problem and you want the full diagnostic:
 

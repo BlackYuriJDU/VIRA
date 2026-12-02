@@ -26,6 +26,39 @@ local HTTP, or set it to `true` and open the HTTPS URL behind a trusted proxy.
 If the Chatbot is slow or makes poor tool choices, read
 [Choose a local model](models.md) before concluding the server is broken.
 
+## The dashboard says “Needs attention”
+
+That is the live runtime banner, not the first-run setup result. Open the bullet
+under the banner first. The most common causes are:
+
+- **Core modules are not running.** Start VIRA from its install directory, or
+  check `kernel.modules_dir` in `config.yaml`. Starting the server from a
+  different directory can make the relative module path disappear.
+- **The agent orchestrator is not loaded.** The log should say
+  `Agent orchestrator assigned`. If it does not, read the boot log for the
+  module error.
+- **The live event stream is disconnected.** Refresh the page; it reconnects
+  automatically.
+- **No admin account is configured.** Finish the setup page first.
+
+Click **Run the setup check** in the banner. The card below runs a real tool call
+and the database boundary check, and shows the fix for each red item.
+
+## The setup card says “Needs attention”
+
+The card is the first-run check. The red line tells you what failed:
+
+| Check | What to do |
+|---|---|
+| Model | `ollama pull <model>` on the machine running Ollama |
+| Ollama | Start Ollama and confirm the URL in `config.yaml` |
+| Modules | Start VIRA from the install directory |
+| Orchestration | Restart VIRA and check the boot log |
+| Tool call | Check agent tool permissions |
+| Read-only database | Check the database path and file permissions |
+
+If you still need details:
+
 ## Docker is missing on Windows
 
 Install Docker Desktop, enable WSL2 if prompted, reboot, start Docker Desktop,

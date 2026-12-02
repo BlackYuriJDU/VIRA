@@ -20,11 +20,13 @@ class ConfigManager:
     def __init__(self, config_path: Optional[str] = None):
         self._config: Dict[str, Any] = {}
         self._config_path = config_path
+        self.base_dir: Path = Path.cwd()
 
     async def initialize(self, config_path: Optional[str] = None):
         """Load configuration from file"""
         path = config_path or self._config_path or "config.yaml"
         config_file = Path(path)
+        self.base_dir = config_file.resolve().parent if config_file.exists() else Path.cwd()
 
         if config_file.exists():
             with open(config_file, "r") as f:

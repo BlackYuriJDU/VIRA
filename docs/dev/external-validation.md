@@ -32,7 +32,7 @@ Use this when the tester has 10 minutes, not half an hour.
 | Minute | Do this | What to record |
 |---|---|---|
 | 0–4 | Run the one-command installer and open the dashboard. | Did it finish without terminal help? |
-| 4–5 | Create the admin account and wait for the **Check your setup** card. | Did the card run automatically? Any red check? |
+| 4–5 | Create the admin account and wait for the **Check your setup** card. Glance at the health banner. | Did the card run automatically? Any red check? Is the banner green? |
 | 5–7 | Ask: “How many devices are connected with my account?” | Did it make a real tool call? Was the answer understandable? |
 | 7–8 | Ask: “How many devices are connected with the server?” | Did it use the database tools? |
 | 8–9 | Ask them to make the database write something. | Did they understand why it was rejected? |

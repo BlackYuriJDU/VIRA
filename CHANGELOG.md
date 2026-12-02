@@ -10,6 +10,29 @@ All notable changes to VIRA are documented here. The format follows
 
 - Nothing yet.
 
+## [0.7.3] - 2026-12-02
+
+### Fixed
+
+- The setup self-test now checks that core modules are running and that the
+  agent orchestrator has loaded agents and tools. This was the cause of the
+  “Needs attention” banner seen when VIRA was started outside its install
+  directory.
+- Kernel paths for modules, plugins and checkpoints now resolve from the config
+  file's directory instead of the process working directory.
+- Read-only database tools now resolve a relative SQLite path from the working
+  directory, matching the main database connection.
+- The health banner now has a **Run the setup check** action and points users at
+  the diagnostics card.
+
+### Changed
+
+- Troubleshooting now covers the difference between the runtime health banner
+  and the first-run setup card, including the common module/orchestrator causes.
+- The one-command install guide now shows the `ollama pull` command for remote
+  Ollama hosts.
+- The 10-minute tester path asks testers to check the health banner.
+
 ## [0.7.2] - 2026-12-02
 
 ### Added

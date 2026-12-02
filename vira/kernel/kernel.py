@@ -2,6 +2,7 @@
 import asyncio
 from loguru import logger
 import signal
+from pathlib import Path
 from typing import Optional, Dict, Any, Callable
 
 from vira.kernel.plugin_manager import PluginManager
@@ -125,6 +126,13 @@ class Kernel:
             ignore_patterns=cfg.get("ignore_patterns", []),
         ))
 
+    def _resolve_path(self, value: str) -> str:
+        """Resolve configured paths against the config file, not the process cwd."""
+        path = Path(str(value))
+        if path.is_absolute():
+            return str(path)
+        return str((self.config_manager.base_dir / path).resolve())
+
     async def boot(self) -> None:
         """Execute the boot sequence"""
         logger.info("=== VIRA Kernel Booting ===")
@@ -136,11 +144,13 @@ class Kernel:
         logger.info("✓ Configuration loaded")
 
         # Setup state manager with checkpoint dir
-        checkpoint_dir = self.config_manager.get("kernel.checkpoint_dir", "./data/checkpoints")
+        checkpoint_dir = self._resolve_path(
+            self.config_manager.get("kernel.checkpoint_dir", "./data/checkpoints"))
         self.state_manager = StateManager(checkpoint_dir)
 
         # Setup module manager
-        modules_dir = self.config_manager.get("kernel.modules_dir", "./vira/modules/core")
+        modules_dir = self._resolve_path(
+            self.config_manager.get("kernel.modules_dir", "./vira/modules/core"))
         self.module_manager = ModuleManager(modules_dir)
 
         # Register core services
@@ -237,7 +247,8 @@ class Kernel:
 
         # 7. Load Plugins
         self._state = "LOADING_PLUGINS"
-        plugins_dir = self.config_manager.get("kernel.plugins_dir", "./vira/plugins")
+        plugins_dir = self._resolve_path(
+            self.config_manager.get("kernel.plugins_dir", "./vira/plugins"))
         self.plugin_manager = PluginManager(plugins_dir, kernel=self, config=self.config_manager)
         await self.plugin_manager.load_plugins()
         logger.info("✓ Plugins loaded")

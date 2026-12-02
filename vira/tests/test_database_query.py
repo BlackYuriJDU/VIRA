@@ -1,4 +1,5 @@
 """Tests for the read-only database MCP query core."""
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -7,23 +8,23 @@ from pathlib import Path
 from vira.auth import database
 from vira.tooling.services import database_query as dbq
 
-ROOT = Path(__file__).resolve().parents[2]
-
 
 class DatabasePathTests(unittest.TestCase):
-    def test_relative_database_path_resolves_from_the_project_root(self):
-        tmp = tempfile.TemporaryDirectory(dir=ROOT)
-        self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "relative.sqlite3"
-        sqlite3.connect(path).close()
-        old_path = database.DB_PATH
-        old_url = database.DATABASE_URL
-        database.DB_PATH = path.relative_to(ROOT)
-        database.DATABASE_URL = ""
-        self.addCleanup(setattr, database, "DB_PATH", old_path)
-        self.addCleanup(setattr, database, "DATABASE_URL", old_url)
-        with dbq.read_connection() as conn:
-            self.assertEqual(conn.execute("SELECT 1").fetchone()[0], 1)
+    def test_relative_database_path_resolves_from_the_working_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "relative.sqlite3"
+            sqlite3.connect(path).close()
+            old_path = database.DB_PATH
+            old_url = database.DATABASE_URL
+            old_cwd = Path.cwd()
+            database.DB_PATH = Path("relative.sqlite3")
+            database.DATABASE_URL = ""
+            self.addCleanup(setattr, database, "DB_PATH", old_path)
+            self.addCleanup(setattr, database, "DATABASE_URL", old_url)
+            self.addCleanup(os.chdir, old_cwd)
+            os.chdir(tmp)
+            with dbq.read_connection() as conn:
+                self.assertEqual(conn.execute("SELECT 1").fetchone()[0], 1)
 
 
 class DatabaseQueryTests(unittest.TestCase):

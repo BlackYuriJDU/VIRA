@@ -21,7 +21,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # Tables that are internal, secret-bearing, or too large to be useful.
 HIDDEN_TABLES = {
@@ -141,7 +140,9 @@ def read_connection():
 
     path = Path(vdb.DB_PATH)
     if not path.is_absolute():
-        path = _REPO_ROOT / path
+        # Match database.get_connection(): relative SQLite paths are resolved
+        # from the server's working directory.
+        path = Path.cwd() / path
     # mode=ro is enforced by SQLite itself, regardless of the SQL sent.
     uri = path.expanduser().resolve().as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True, timeout=10)

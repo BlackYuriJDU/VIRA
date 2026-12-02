@@ -282,6 +282,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .card-note { color: var(--faint); font-size: var(--text-sm); }
 .card > :last-child { margin-bottom: 0; }
 .setup-card { margin-bottom: 1rem; border-color: var(--accent-soft); }
+.banner-action { background: none; border: 0; padding: 0; margin-top: 0.5rem; cursor: pointer; color: inherit; text-decoration: underline; }
 .setup-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
 .setup-results { display: grid; gap: 0.55rem; margin-top: 1rem; }
 .setup-check { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.65rem; align-items: start; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; }

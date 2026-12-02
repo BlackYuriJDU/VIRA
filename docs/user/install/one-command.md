@@ -90,6 +90,14 @@ curl -fsSL .../scripts/install.sh | bash -s -- --gpu
 curl -fsSL .../scripts/install.sh | bash -s -- --dry-run
 ```
 
+With a remote Ollama endpoint, pull the selected model **on that remote host**
+first; the installer cannot pull it remotely:
+
+```bash
+ollama pull qwen3.5:9b
+```
+```
+
 ### Windows
 
 When using `irm | iex`, configure with environment variables before running:

@@ -441,6 +441,7 @@
     const banner = $("health-banner");
     const issuesEl = $("banner-issues");
 
+    $("banner-setup-btn").hidden = st.loading || st.tone === "ok";
     if (st.loading) {
       banner.dataset.state = "loading";
       setPill($("status"), "Checking…", "neutral");
@@ -1768,6 +1769,10 @@
     }
   }
   $("setup-test-btn").addEventListener("click", runSetupCheck);
+  $("banner-setup-btn").addEventListener("click", () => {
+    $("setup-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    runSetupCheck();
+  });
   // Run once automatically so a first-time user sees the result, not a button
   // they have to discover. The button remains available for a manual retry.
   let setupAutoRan = false;

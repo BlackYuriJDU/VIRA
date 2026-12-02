@@ -14,6 +14,30 @@ from vira.auth.principals import UserPrincipal
 from vira.setup_check import run_self_test
 
 
+class _ModuleManager:
+    @staticmethod
+    def list_modules():
+        return [
+            {"name": "HealthModule", "running": True},
+            {"name": "AgentOrchestratorModule", "running": True},
+            {"name": "LoggerModule", "running": True},
+        ]
+
+
+class _Orchestrator:
+    async def get_status(self):
+        return {
+            "running": True,
+            "agents": [{"id": "chatbot"}],
+            "tools": {"total": 21},
+        }
+
+
+class _Kernel:
+    module_manager = _ModuleManager()
+    agent_orchestrator = _Orchestrator()
+
+
 class SetupSelfTestTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -31,11 +55,13 @@ class SetupSelfTestTests(unittest.TestCase):
              mock.patch.object(doctor, "check_model", return_value=ok("model", "ready")), \
              mock.patch.object(doctor, "check_database", return_value=ok("database", "writable")), \
              mock.patch.object(doctor, "check_master_key", return_value=ok("master_key", "found")):
-            report = run_self_test(self.user_id)
+            report = run_self_test(self.user_id, _Kernel())
 
         checks = {check["name"]: check for check in report["checks"]}
         self.assertTrue(report["ok"], report)
         self.assertEqual(checks["server"]["status"], "ok")
+        self.assertEqual(checks["modules"]["status"], "ok")
+        self.assertEqual(checks["orchestration"]["status"], "ok")
         self.assertEqual(checks["tool_runtime"]["status"], "ok")
         self.assertEqual(checks["database_boundary"]["status"], "ok")
         self.assertIn("checks", report)
@@ -61,7 +87,7 @@ class SetupSelfTestTests(unittest.TestCase):
             errors.Forbidden,
             lambda request, exc: JSONResponse(status_code=403, content={"detail": str(exc)}),
         )
-        app.include_router(build_setup_router(lambda: current["user"]))
+        app.include_router(build_setup_router(_Kernel(), lambda: current["user"]))
         client = TestClient(app)
 
         with mock.patch(
@@ -75,6 +101,26 @@ class SetupSelfTestTests(unittest.TestCase):
         current["user"] = member
         response = client.get("/api/v1/setup/self-test")
         self.assertEqual(response.status_code, 403)
+
+    def test_stopped_modules_are_reported_as_failures(self):
+        class BrokenModules:
+            @staticmethod
+            def list_modules():
+                return [
+                    {"name": "HealthModule", "running": True},
+                    {"name": "AgentOrchestratorModule", "running": False},
+                    {"name": "LoggerModule", "running": True},
+                ]
+
+        class BrokenKernel:
+            module_manager = BrokenModules()
+            agent_orchestrator = _Orchestrator()
+
+        report = run_self_test(self.user_id, BrokenKernel())
+        checks = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(checks["modules"]["status"], "fail")
+        self.assertFalse(report["ok"])
+        self.assertIn("AgentOrchestratorModule", checks["modules"]["detail"])
 
 
 if __name__ == "__main__":
