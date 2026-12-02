@@ -1050,6 +1050,13 @@ class AppController extends ChangeNotifier {
         return {'message': 'Start the export from Settings on this device.'};
       case 'consent.update':
         return {'message': 'Consent is enforced by the VIRA server.'};
+      case 'focus.start':
+        final minutes = payload['minutes'] is num
+            ? (payload['minutes'] as num).toInt()
+            : 25;
+        final label = (payload['label'] ?? 'Focus').toString();
+        await startFocus(label: label, minutes: minutes);
+        return {'started': true, 'label': label, 'minutes': minutes};
       default:
         return {'message': 'Unsupported command: $kind'};
     }

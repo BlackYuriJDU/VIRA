@@ -86,8 +86,15 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     duration_seconds DOUBLE PRECISION NOT NULL,
     correlation_id TEXT,
     agent_id TEXT,
+    user_id INTEGER,
+    run_id TEXT,
     created_at TEXT NOT NULL
 );
+-- Existing PostgreSQL installs predate the attributable tool-call columns.
+ALTER TABLE tool_calls ADD COLUMN IF NOT EXISTS user_id INTEGER;
+ALTER TABLE tool_calls ADD COLUMN IF NOT EXISTS run_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_tool_calls_user_created
+    ON tool_calls(user_id, created_at);
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -304,6 +311,47 @@ CREATE TABLE IF NOT EXISTS insight_daily (
     PRIMARY KEY (device_id, day)
 );
 CREATE INDEX IF NOT EXISTS idx_insight_daily_day ON insight_daily(day);
+CREATE TABLE IF NOT EXISTS insight_feedback (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_id TEXT,
+    recommendation_id TEXT NOT NULL,
+    useful INTEGER NOT NULL,
+    muted INTEGER NOT NULL DEFAULT 0,
+    note TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_insight_feedback_user
+    ON insight_feedback(user_id, device_id, created_at);
+CREATE TABLE IF NOT EXISTS insight_goals (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_id TEXT,
+    kind TEXT NOT NULL DEFAULT 'focus',
+    target_minutes INTEGER,
+    daily_limit_minutes INTEGER,
+    focus_windows TEXT NOT NULL DEFAULT '[]',
+    quiet_hours TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_insight_goals_user
+    ON insight_goals(user_id, device_id, updated_at);
+CREATE TABLE IF NOT EXISTS insight_actions (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    payload TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL,
+    approval_id TEXT,
+    command_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_insight_actions_user
+    ON insight_actions(user_id, device_id, created_at);
 CREATE TABLE IF NOT EXISTS households (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL
 );

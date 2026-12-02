@@ -215,6 +215,8 @@ def _deliver_one(item: Dict[str, Any], *, webhook_url: Optional[str],
             return False
         return _post_webhook(webhook_url, _payload(item), timeout=timeout)
     if channel == "push":
+        if push_provider == "none":
+            return False
         tokens = push_tokens_for_user(int(item["user_id"]))
         if not tokens:
             logger.info("No push tokens registered for user {}", item["user_id"])

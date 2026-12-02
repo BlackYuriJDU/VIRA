@@ -2,7 +2,7 @@
 
 # VIRA
 
-**A self-hosted, local-first context and tool server for AI agents.**
+**A server you run yourself, for AI agents that can actually use your stuff.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](#license)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](#quick-start)
@@ -13,10 +13,13 @@
 
 </div>
 
-VIRA gives AI agents private access to your devices, memory, data and MCP tools.
-It runs on your own hardware, keeps permissions and audit in your hands, and ships
-a dashboard, chat workspace, agent runtime and device companion. Ollama is the
-default provider; cloud models are optional.
+VIRA is the part most local AI setups are missing: a private server that gives an
+agent a safe way to reach your devices, notes, files and tools. It runs on your
+own hardware, asks before doing anything destructive, and keeps an audit log you
+can read. Ollama is the default model provider; cloud models are optional.
+
+You get a small dashboard, a chat workspace, an agent runtime and a device app for
+phones and desktops. No hosted account, no vendor lock-in.
 
 ### What works today
 
@@ -40,12 +43,10 @@ default provider; cloud models are optional.
 
 ### What is not built yet
 
-- Verified AI-generated tools or agents. This remains research.
 - Signed macOS/iOS store builds. The artifacts exist and are unsigned; signing
   needs your Apple credentials.
-- OS notification scheduling. In-app reminders work; notification permission is
-  requested only when scheduled notifications ship.
-- A hosted SaaS version. VIRA is local-first.
+- A hosted SaaS version. VIRA is meant to run on your own hardware.
+- A full localization pass. The UI is English-only for now.
 
 See the **[product roadmap](ROADMAP.md)** for the maturity plan and acceptance
 criteria.
@@ -388,6 +389,7 @@ Start with:
 - [Backup/restore drill](docs/dev/runbooks/backup-restore.md) — tested RPO/RTO evidence
 - [Docker and deployment](docs/user/install/docker.md) — server/client, Ollama, GPU, operations
 - [Product roadmap](ROADMAP.md) — maturity phases and acceptance criteria
+- [Execution roadmap](docs/dev/roadmap/execution.md) — concrete task queue for agents and contributors
 - [Showcase](docs/user/showcase.md) — demo and deployment patterns
 - [Changelog](CHANGELOG.md) — release notes in Keep-a-Changelog format
 - [Release process](docs/dev/releases.md) — monthly cadence, checklist and response targets
@@ -441,9 +443,8 @@ memory, runs, agent lifecycle, local/MCP tools with permissions and auditing,
 multi-user accounts and devices, Docker deployment on Linux/macOS/Windows, and
 VIRA Link on Android, iOS, web/PWA, Linux, Windows and macOS (Apple Silicon).
 
-Still open: signed Apple store builds, OS notification scheduling, stronger
-isolation, verified (not just approved) generated artifacts, broader evaluation
-datasets and deeper long-term memory research.
+Still open: signed Apple store builds, stronger isolation, broader evaluation
+datasets, deeper long-term memory research and UI localization.
 The [product roadmap](ROADMAP.md) defines the phases and acceptance criteria.
 
 ## How to give feedback

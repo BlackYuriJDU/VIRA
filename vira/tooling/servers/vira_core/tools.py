@@ -42,6 +42,7 @@ class ViraContextTool(BaseTool):
     when_not_to_use = "Do not use for raw event history or another user's data."
     category = "vira"
     tags = ("vira", "context", "devices", "battery", "health", "consent")
+    aliases = ("linked", "account", "fleet")
     input_model = ContextInput
     output_model = TextOutput
 
@@ -176,6 +177,7 @@ class ViraKnowledgeSearchTool(BaseTool):
     when_not_to_use = "Do not use for live web facts; use web.research."
     category = "vira"
     tags = ("vira", "knowledge", "notes", "documents", "memory", "rag")
+    aliases = ("decision", "decide", "prior", "remember", "saved")
     input_model = KnowledgeSearchInput
     output_model = JsonOutput
 

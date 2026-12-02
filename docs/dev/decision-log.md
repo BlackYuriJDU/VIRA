@@ -155,19 +155,6 @@ worker, scheduler and dashboard remain deployable on one host.
 **Consequences:** simple installs and easy backups; horizontal scale requires
 PostgreSQL/Redis and the worker. Hosted SaaS is an explicit non-goal for now.
 
-## 2026-11-21 — Python core, not a Rust rewrite
-
-**Status:** Accepted
-
-**Context:** The roadmap defers a Rust rewrite until profiling proves Python is
-the bottleneck and extension APIs are stable.
-
-**Decision:** Keep the Python core. Optimise with bounded work, workers and
-durable queues before considering a rewrite.
-
-**Consequences:** faster iteration and a large contributor pool; no low-level
-performance win.
-
 ## 2026-11-21 — Approval gates for destructive actions
 
 **Status:** Accepted
@@ -186,15 +173,13 @@ human step. Approval is not a sandbox or a formal policy engine.
 
 **Status:** Accepted
 
-**Context:** Generated tools/agents are a Phase 5 research-adjacent capability.
-Unreviewed generated code is unacceptable.
+**Context:** Unreviewed generated code is unacceptable.
 
 **Decision:** Generated tools support one declarative HTTPS GET with a host
 allow-list; generated agents use an allow-listed tool set and a step budget.
 Artifacts move through draft → approved → enabled, and drafts never execute.
 
-**Consequences:** safer and testable generated capabilities; richer generated
-code and formal verification remain future research.
+**Consequences:** generated capabilities stay narrow, reviewable and auditable.
 
 ## 2026-11-21 — Native macOS target, web/PWA for Intel
 

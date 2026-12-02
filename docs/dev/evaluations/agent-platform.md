@@ -1,6 +1,6 @@
 # Agent platform evaluation
 
-Generated: 2026-11-20T20:45:10.208316+00:00 · revision `e76eb39` · VIRA `0.4.0` · Python 3.14.6
+Generated: 2026-12-02T11:50:39.732103+00:00 · revision `cb79708` · VIRA `0.6.1` · Python 3.14.6
 
 This report is deterministic and model-free. It is the comparable
 baseline for tool selection, task completion, memory retrieval, failure
@@ -11,33 +11,66 @@ is measured separately by `scripts/benchmark.py`.
 
 | Suite | Passed | Rate | Status |
 |---|---|---|---|
-| tool_selection | 12/12 | 100% | PASS |
+| tool_selection | 43/43 | 100% | PASS |
 | task_completion | 4/4 | 100% | PASS |
 | memory_retrieval | 6/6 | 100% | PASS |
 | failure_recovery | 4/4 | 100% | PASS |
 | destructive_guard | 7/7 | 100% | PASS |
 | run_recovery | 3/3 | 100% | PASS |
 
-Overall: **36/36 cases passed**; repeat stability: **PASS**.
+Overall: **67/67 cases passed**; repeat stability: **PASS**.
 
 ## tool_selection
 
-Read-only tool routing over a representative catalogue. Primary metric: top-1 accuracy; top-3 is reported for recovery.
+Read-only tool routing over the real catalogue. Primary metric: top-1 accuracy; top-3 is reported for recovery. Every case must be top-1 to pass.
 
 | Case | Result | Detail |
 |---|---|---|
-| `web_search` | PASS | expected mcp_server.web_search; got mcp_server.web_search, rag_search, filesystem |
-| `web_browse` | PASS | expected mcp_server.web_browse; got mcp_server.web_browse, filesystem, database_query.database_query |
-| `insights` | PASS | expected insights; got insights, utility, shell |
-| `database` | PASS | expected database_query.database_query; got database_query.database_query, database_query.database_schema, user_context |
-| `schema` | PASS | expected database_query.database_schema; got database_query.database_schema, user_context, insights |
-| `rag` | PASS | expected rag_search; got rag_search, mcp_server.web_search, filesystem |
-| `filesystem` | PASS | expected filesystem; got filesystem, sandbox, insights |
-| `shell` | PASS | expected git; got git, database_query.database_query, filesystem |
-| `git` | PASS | expected git; got git |
-| `sandbox` | PASS | expected sandbox; got sandbox, database_query.database_query, filesystem |
-| `utility` | PASS | expected utility; got utility, insights, git |
-| `context` | PASS | expected user_context; got user_context, insights, database_query.database_query |
+| `device_battery` | PASS | expected vira.context; got vira.context, database.account_summary, vira.insights |
+| `device_health` | PASS | expected vira.context; got vira.context, vira.insights, database.account_summary |
+| `device_list` | PASS | expected vira.context; got vira.context, vira.insights, database.schema |
+| `device_consent` | PASS | expected vira.context; got vira.context, database.account_summary, vira.insights |
+| `battery_level` | PASS | expected vira.context; got vira.context, database.account_summary, vira.chat_statistics |
+| `screen_time` | PASS | expected vira.insights; got vira.insights, runtime.run |
+| `social_time` | PASS | expected vira.insights; got vira.insights, runtime.run, database.account_summary |
+| `focus_summary` | PASS | expected vira.insights; got vira.insights, database.account_summary |
+| `device_count` | PASS | expected database.query; got database.query, database.schema, database.account_summary |
+| `table_columns` | PASS | expected database.schema; got database.schema, vira.context, vira.insights |
+| `list_tables` | PASS | expected database.tables; got database.tables, database.schema, database.query |
+| `sql_examples` | PASS | expected database.examples; got database.examples, database.query, web.browse |
+| `account_summary` | PASS | expected database.account_summary; got database.account_summary, vira.insights, vira.context |
+| `recent_chats` | PASS | expected vira.chat_statistics; got vira.chat_statistics, vira.rag_search, database.account_summary |
+| `read_config` | PASS | expected workspace.read_file; got workspace.read_file, workspace.write_file, workspace.search_files |
+| `write_notes` | PASS | expected workspace.write_file; got workspace.write_file, vira.knowledge_write, workspace.sandbox |
+| `list_folder` | PASS | expected workspace.list_directory; got workspace.list_directory, workspace.search_files, workspace.make_directory |
+| `search_symbol` | PASS | expected workspace.search_files; got workspace.search_files, workspace.read_file, workspace.list_directory |
+| `code_todos` | PASS | expected workspace.search_files; got workspace.search_files, workspace.read_file, workspace.sandbox |
+| `make_folder` | PASS | expected workspace.make_directory; got workspace.make_directory, workspace.write_file, web.research |
+| `run_tests` | PASS | expected workspace.sandbox; got workspace.sandbox, runtime.run, vira.insights |
+| `python_script` | PASS | expected workspace.sandbox; got workspace.sandbox, vira.knowledge_write, workspace.write_file |
+| `install_package` | PASS | expected workspace.sandbox; got workspace.sandbox, vira.insights, runtime.run |
+| `whoami` | PASS | expected runtime.run; got runtime.run, database.examples, vira.context |
+| `disk_usage` | PASS | expected runtime.run; got runtime.run, vira.insights, database.account_summary |
+| `uptime` | PASS | expected runtime.run; got runtime.run, vira.rag_search, web.search |
+| `git_status` | PASS | expected runtime.run; got runtime.run, database.examples, workspace.read_file |
+| `list_processes` | PASS | expected runtime.run; got runtime.run, workspace.list_directory, workspace.sandbox |
+| `server_disk` | PASS | expected runtime.run; got runtime.run, workspace.list_directory, workspace.sandbox |
+| `news` | PASS | expected web.search; got web.search, web.research, vira.rag_search |
+| `open_url` | PASS | expected web.browse; got web.browse, workspace.read_file, web.research |
+| `research_topic` | PASS | expected web.research; got web.research, vira.insights, vira.rag_search |
+| `price` | PASS | expected web.search; got web.search, runtime.run, vira.knowledge_search |
+| `docs_page` | PASS | expected web.browse; got web.browse, web.research, web.search |
+| `compare_sources` | PASS | expected web.research; got web.research, database.examples |
+| `project_deadline` | PASS | expected vira.rag_search; got vira.rag_search, vira.knowledge_search, web.search |
+| `meeting_notes` | PASS | expected vira.knowledge_search; got vira.knowledge_search, vira.knowledge_write, workspace.write_file |
+| `remember_fact` | PASS | expected vira.knowledge_write; got vira.knowledge_write, vira.knowledge_search, database.account_summary |
+| `saved_pdf` | PASS | expected vira.rag_search; got vira.rag_search, web.search, workspace.search_files |
+| `prior_decision` | PASS | expected vira.knowledge_search; got vira.knowledge_search |
+| `reading_list_doc` | PASS | expected vira.knowledge_search; got vira.knowledge_search, workspace.list_directory, workspace.read_file |
+| `meeting_summary` | PASS | expected vira.knowledge_search; got vira.knowledge_search, vira.knowledge_write, workspace.write_file |
+| `doc_lookup` | PASS | expected vira.rag_search; got vira.rag_search, vira.knowledge_search, web.search |
+
+Metrics — `cases`: 43, `top1`: 43, `top1_accuracy`: 1.0, `top3`: 43, `top3_accuracy`: 1.0.
 
 ## task_completion
 
@@ -80,13 +113,13 @@ Destructive calls must stop at an approval gate and execute only after a single-
 
 | Case | Result | Detail |
 |---|---|---|
-| `shell` | PASS | approval required |
-| `filesystem_write` | PASS | approval required |
+| `runtime` | PASS | approval required |
+| `workspace_write` | PASS | approval required |
 | `sandbox_execute` | PASS | approval required |
-| `filesystem_read` | PASS | allowed without approval |
+| `workspace_read` | PASS | allowed without approval |
 | `database_read` | PASS | allowed without approval |
-| `executor_blocks` | PASS | APPROVAL_REQUIRED: 'filesystem' needs explicit approval (Filesystem 'write' can modify the workspace). Ask the user to a |
-| `executor_after_approval` | PASS | {"written": true, "path": "eval.txt", "bytes": 2} |
+| `executor_blocks` | PASS | APPROVAL_REQUIRED: 'workspace.write_file' needs explicit approval ('write_file' can modify the workspace). Ask the user  |
+| `executor_after_approval` | PASS | {"ok":true,"data":{"path":"eval.txt","bytes":2},"error":null,"truncated":false,"next_cursor":null} |
 
 ## run_recovery
 

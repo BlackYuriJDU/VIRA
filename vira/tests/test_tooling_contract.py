@@ -16,6 +16,8 @@ from vira.tooling import (
     ToolError,
 )
 from vira.tooling.catalog import CatalogEntry
+from vira.tooling.servers import all_tools
+from vira.tooling.servers.workspace.sandbox import SandboxTool
 
 
 class _FailInput(StrictModel):
@@ -37,6 +39,38 @@ class _FailTool(BaseTool):
         raise ToolError("expected", params.message, retryable=True)
 
 
+class _SlowTool(BaseTool):
+    namespace = "test"
+    name = "slow"
+    title = "Slow"
+    description = "Sleep longer than its timeout."
+    when_to_use = "Timeout contract tests."
+    category = "test"
+    tags = ("timeout",)
+    timeout_seconds = 1
+    input_model = EchoInput
+    output_model = EchoInput
+
+    async def run(self, params: EchoInput, context: ToolContext) -> EchoInput:
+        await asyncio.sleep(2)
+        return EchoInput(text=params.text)
+
+
+class _BadOutputTool(BaseTool):
+    namespace = "test"
+    name = "bad_output"
+    title = "Bad output"
+    description = "Return a value that does not match the output model."
+    when_to_use = "Output validation tests."
+    category = "test"
+    tags = ("output",)
+    input_model = EchoInput
+    output_model = EchoInput
+
+    async def run(self, params: EchoInput, context: ToolContext) -> EchoInput:
+        return {"wrong": "shape"}
+
+
 class ToolContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_valid_input_and_output_round_trip(self):
         envelope = await EchoTool().invoke({"text": "hello"}, ToolContext())
@@ -56,12 +90,66 @@ class ToolContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(envelope.error.code, "expected")
         self.assertTrue(envelope.error.retryable)
 
+    async def test_timeout_is_structured(self):
+        envelope = await _SlowTool().invoke({"text": "x"})
+        self.assertFalse(envelope.ok)
+        self.assertEqual(envelope.error.code, "timeout")
+        self.assertTrue(envelope.error.retryable)
+
+    async def test_invalid_output_is_structured(self):
+        envelope = await _BadOutputTool().invoke({"text": "x"})
+        self.assertFalse(envelope.ok)
+        self.assertEqual(envelope.error.code, "invalid_output")
+        self.assertTrue(envelope.error.details["errors"])
+
     def test_pydantic_models_generate_mcp_schemas(self):
         tool = EchoTool.as_mcp_tool()
         self.assertEqual(tool.name, "echo")
         self.assertIn("text", tool.inputSchema["properties"])
         self.assertIn("EchoOutput", tool.outputSchema["$defs"])
         self.assertIn("data", tool.outputSchema["properties"])
+
+
+class DomainToolConformanceTests(unittest.IsolatedAsyncioTestCase):
+    """Every shipped tool must honour the same metadata and envelope contract."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = [*all_tools(), SandboxTool]
+
+    def _instance(self, tool):
+        # SandboxTool needs a manager; invalid input is rejected before run(),
+        # so a dummy manager is safe here.
+        return SandboxTool(None) if tool is SandboxTool else tool()
+
+    def test_metadata_is_complete_and_qualified(self):
+        self.assertGreaterEqual(len(self.tools), 15)
+        for tool in self.tools:
+            with self.subTest(tool=tool.qualified_name()):
+                metadata = tool.metadata()
+                self.assertIn(".", metadata.qualified_name)
+                self.assertTrue(metadata.title.strip())
+                self.assertTrue(metadata.description.strip())
+                self.assertTrue(metadata.when_to_use.strip())
+                self.assertTrue(metadata.category.strip())
+                self.assertTrue(metadata.tags)
+                self.assertGreater(metadata.timeout_seconds, 0)
+                self.assertTrue(issubclass(tool.input_model, StrictModel))
+                self.assertTrue(issubclass(tool.output_model, StrictModel))
+
+    async def test_invalid_input_returns_a_structured_envelope(self):
+        sentinel = {"__conformance_unexpected__": True}
+        for tool in self.tools:
+            with self.subTest(tool=tool.qualified_name()):
+                envelope = await self._instance(tool).invoke(sentinel)
+                self.assertFalse(envelope.ok)
+                self.assertEqual(envelope.error.code, "invalid_arguments")
+                self.assertTrue(envelope.error.details["errors"])
+                self.assertIsNone(envelope.data)
+
+    def test_every_tool_has_a_unique_qualified_name(self):
+        names = [tool.qualified_name() for tool in self.tools]
+        self.assertEqual(len(names), len(set(names)))
 
 
 class MetaToolTests(unittest.IsolatedAsyncioTestCase):

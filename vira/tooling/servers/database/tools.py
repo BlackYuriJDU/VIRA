@@ -128,6 +128,7 @@ class DatabaseQueryTool(BaseTool):
     when_not_to_use = "Do not use for writes, schema changes or secret-bearing tables."
     category = "database"
     tags = ("database", "sql", "query", "select", "analytics")
+    aliases = ("count", "sql_query", "select_query")
     side_effects = "read"
     timeout_seconds = 30
     input_model = QueryInput

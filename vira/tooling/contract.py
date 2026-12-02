@@ -248,8 +248,18 @@ class BaseTool(ABC, Generic[InputT, OutputT]):
             data = await asyncio.wait_for(
                 self.run(params, ctx), timeout=float(self.timeout_seconds)
             )
-            if not isinstance(data, self.output_model):
-                data = self.output_model.model_validate(data)
+            try:
+                if not isinstance(data, self.output_model):
+                    data = self.output_model.model_validate(data)
+            except ValidationError as exc:
+                return ToolEnvelope[OutputT](
+                    ok=False,
+                    error=ToolFailure(
+                        code="invalid_output",
+                        message="The tool returned a result that does not match its output model.",
+                        details={"errors": exc.errors(include_url=False)},
+                    ),
+                )
             return ToolEnvelope[OutputT](
                 ok=True,
                 data=data,

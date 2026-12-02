@@ -188,9 +188,15 @@ def init_db() -> None:
                 duration_seconds REAL NOT NULL,
                 correlation_id TEXT,
                 agent_id TEXT,
+                user_id INTEGER,
+                run_id TEXT,
                 created_at TIMESTAMP NOT NULL
             )
             """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tool_calls_user_created "
+            "ON tool_calls(user_id, created_at)"
         )
         conn.execute(
             """
@@ -893,6 +899,8 @@ def record_tool_call(
     error: Optional[str] = None,
     correlation_id: Optional[str] = None,
     agent_id: Optional[str] = None,
+    user_id: Optional[int] = None,
+    run_id: Optional[str] = None,
 ) -> str:
     call_id = str(uuid.uuid4())
     with get_connection() as conn:
@@ -901,14 +909,15 @@ def record_tool_call(
             INSERT INTO tool_calls
                 (id, tool_name, request, result, status, permission_allowed,
                  permission_action, error, duration_seconds, correlation_id,
-                 agent_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 agent_id, user_id, run_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 call_id, tool_name, json.dumps(request, default=str),
                 json.dumps(result, default=str) if result is not None else None,
                 status, int(permission_allowed), permission_action, error,
-                duration_seconds, correlation_id, agent_id, _utc_now(),
+                duration_seconds, correlation_id, agent_id, user_id, run_id,
+                _utc_now(),
             ),
         )
         conn.commit()

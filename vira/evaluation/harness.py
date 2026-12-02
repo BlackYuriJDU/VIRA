@@ -40,6 +40,7 @@ class SuiteResult:
     name: str
     description: str
     cases: List[CaseResult]
+    metrics: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def passed(self) -> int:
@@ -65,6 +66,7 @@ class SuiteResult:
             "total": self.total,
             "rate": round(self.rate, 4),
             "ok": self.ok,
+            "metrics": dict(self.metrics),
             "cases": [case.as_dict() for case in self.cases],
         }
 
@@ -141,6 +143,11 @@ class Report:
             for case in suite.cases:
                 detail = case.detail.replace("|", "\\|")
                 lines.append(f"| `{case.name}` | {'PASS' if case.passed else 'FAIL'} | {detail} |")
+            if suite.metrics:
+                metrics = ", ".join(
+                    f"`{key}`: {value}" for key, value in suite.metrics.items()
+                )
+                lines += ["", f"Metrics — {metrics}."]
             lines.append("")
         lines += [
             "## Research basis",

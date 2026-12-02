@@ -46,6 +46,28 @@ Docker deployments use `.env` for the values that most often change:
 See [`.env.example`](https://github.com/Vishalsng112/VIRA/blob/main/.env.example)
 for the full set.
 
+## Validation and doctor
+
+Run the first-run doctor after editing configuration:
+
+```bash
+python -m vira doctor
+python -m vira doctor --json
+```
+
+It validates config coherence before the server reaches the browser:
+
+| Check | Warns when |
+|---|---|
+| `config_keys` | A top-level or nested key is not part of the known schema |
+| `access` | The selected provider is unknown, Cloudflare has no hostname, `custom` has no `public_url`, or a selected LAN/Tailscale provider is disabled |
+| `notifications` | Relay is selected with no relay URL, FCM is missing its service account or project id, or the provider is unknown |
+| `tls` | Secure cookies are used over plain HTTP, or HTTPS is configured with non-secure cookies |
+| `model` | The configured model is missing, too small, or has a low context window |
+
+Warnings do not block startup, but each one prints a concrete fix. Unknown keys
+are worth removing: a misspelled section is silently ignored at runtime.
+
 ## Proactive agents and notifications
 
 ```yaml
@@ -62,7 +84,7 @@ notifications:
   webhook_url: ""           # optional external delivery
   webhook_timeout_seconds: 10
   max_attempts: 3
-  push_provider: "relay"    # relay | fcm
+  push_provider: "none"     # none | relay | fcm
   push_relay_url: ""        # gateway mode
   push_relay_token: ""
   push_timeout_seconds: 10

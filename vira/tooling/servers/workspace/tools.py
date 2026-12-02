@@ -125,6 +125,7 @@ class WriteFileTool(BaseTool):
     when_not_to_use = "Do not use for partial edits; read the file and submit the full new content."
     category = "workspace"
     tags = ("file", "write", "workspace", "code", "create")
+    aliases = ("save", "notes", "create_file")
     side_effects = ToolSideEffects.write
     idempotent = True
     input_model = WriteFileInput
@@ -190,6 +191,7 @@ class SearchFilesTool(BaseTool):
     when_not_to_use = "Do not use for binary files or very large unrelated trees."
     category = "workspace"
     tags = ("file", "search", "grep", "workspace", "code")
+    aliases = ("todo", "comments", "contains")
     side_effects = ToolSideEffects.read
     timeout_seconds = 45
     input_model = SearchFilesInput
@@ -237,6 +239,7 @@ class MakeDirectoryTool(BaseTool):
     when_not_to_use = "Do not use to create paths outside the workspace."
     category = "workspace"
     tags = ("file", "directory", "mkdir", "workspace")
+    aliases = ("folder", "create_folder", "mkdir")
     side_effects = ToolSideEffects.write
     input_model = MakeDirectoryInput
     output_model = MakeDirectoryOutput

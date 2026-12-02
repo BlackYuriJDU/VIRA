@@ -146,6 +146,7 @@ class ToolRegistry:
                 session=session,
                 permissions=default_permissions,
                 server_name=connection.name,
+                connection=connection,
             )
             qualified = f"{connection.name}.{tool.name}"
             self.register(adapter, qualified_name=qualified)

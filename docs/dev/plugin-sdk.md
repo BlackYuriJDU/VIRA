@@ -109,6 +109,9 @@ class ForecastTool(BaseTool):
 `ctx.register_tool(ForecastTool())` makes `acme.forecast` available immediately.
 It appears in the catalog, `tool_search` and agent prompts on the next request.
 
+The tool and agent snippets on this page are executable: they are loaded by
+`vira/tests/test_examples.py::ExamplePluginTests::test_documented_plugin_sdk_example_is_executable`.
+
 ## HTTP routes
 
 ```python
@@ -161,10 +164,13 @@ ctx.register_agent_definition(AgentDefinition(
     name="weather_brief",
     description="Use for weather briefings.",
     prompt="You are a concise weather briefer. Use the forecast tool.",
-    tools=["acme_forecast"],
+    tools=["acme.forecast"],
     max_steps=3,
 ))
 ```
+
+Tool references are qualified (`namespace.tool`). Use the exact registered name
+in an agent definition; short aliases are not resolved.
 
 They are removed automatically when the plugin is disabled or unloaded.
 

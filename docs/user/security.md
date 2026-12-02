@@ -31,7 +31,10 @@ The engineering threat model is in
   `data/auth_secret` (`0600`, git-ignored). `VIRA_AUTH_SECRET` can override it.
   The secret is never written to `config.yaml`.
 - `auth.https_only: true` marks the session cookie `Secure` when the server is
-  behind HTTPS. Cloudflare terminates TLS and forwards the original scheme.
+  behind HTTPS. The tracked default is `false` so a local
+  `http://localhost:8000` first run can keep its session; enable it before
+  exposing VIRA through HTTPS. Cloudflare terminates TLS and forwards the
+  original scheme.
 - The session cookie is `HttpOnly` and `SameSite=Lax`.
 - Cookie-authenticated writes reject cross-site `Origin`/`Referer` values
   (`csrf_blocked`), while bearer/device clients are unaffected.
@@ -113,7 +116,7 @@ actions and leaves an audit trail.
   user; explicit sandbox IDs owned by another user are rejected. Commands run
   with a cleared environment, read-only system paths, `--cap-drop ALL`, and only
   the workspace and artifacts mounts writable.
-- The shipped `config.yaml` lists `sandbox` in `security.approvals.safe_tools`,
+- The shipped `config.yaml` lists `workspace.sandbox` in `security.approvals.safe_tools`,
   so a ChatAgent can build, write and execute inside its isolated environment
   without a prompt for every file or command. Remove it from `safe_tools` to
   restore per-call approval. Read-only inspection operations never need
@@ -157,9 +160,11 @@ See [Database tools](../dev/architecture/database-tools.md).
 
 - `auth_audit` records authentication, admin and device actions with allowed/denied
   status and correlation IDs.
-- `tool_calls` records tool name, request, result, status, permission decision,
-  duration and agent. Treat this table as sensitive; it can contain tool inputs and
-  outputs.
+- `tool_calls` records the qualified tool name, redacted request and result,
+  status, permission decision, duration, agent, user, run and correlation id.
+  Redaction removes secret-looking keys and token-shaped values before storage.
+  Treat the table as sensitive: redaction is defensive, not a substitute for
+  scoping.
 - The dashboard exposes audit, metrics, health, jobs and alerts to administrators.
 - Administrators can export a **redacted** audit trail:
 
@@ -241,8 +246,6 @@ view. See the [platform matrix](platforms.md#diagnostics).
   needs its own policy.
 - SQLite file access is protected by OS permissions, not by application-level
   encryption of the whole file.
-- There is no formal verification of generated tools or agents. Do not treat
-  “verified” as a current capability.
 - Backups are only as good as the tested restore process. Run the drill.
 - Multi-user isolation has tests, but it is not a formally audited multi-tenant
   boundary.

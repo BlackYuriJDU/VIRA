@@ -13,6 +13,8 @@ from vira.agent.loop import AgentLoop, LoopConfig
 from vira.auth import auth, database
 from vira.memory.manager import MemoryManager
 from vira.security import approvals
+from vira.tooling.servers import all_tools
+from vira.tooling.servers.workspace.sandbox import SandboxTool
 from vira.tooling.servers.workspace.tools import WriteFileTool
 from vira.tooling.catalog import ToolCatalog
 from vira.tooling.executor import ToolExecutor
@@ -38,37 +40,67 @@ def _temp_database() -> Iterator[int]:
 
 
 def _tool_selection() -> SuiteResult:
-    specs = [
-        {"name": "web.search", "description": "Search the web for news, prices and current facts"},
-        {"name": "web.browse", "description": "Open a URL and read the page", "tags": ["open", "url", "page", "read", "link"]},
-        {"name": "vira.insights", "description": "Summarise app usage, screen time, focus and device health", "tags": ["social", "apps", "time", "screen", "usage", "activity", "device"]},
-        {"name": "database.query", "description": "Run one read-only SQL query against the VIRA database"},
-        {"name": "database.schema", "description": "Describe database tables and columns", "tags": ["columns", "table", "tables", "devices", "schema", "database"]},
-        {"name": "vira.rag_search", "description": "Search the user's knowledge base and documents"},
-        {"name": "workspace.read_file", "description": "Read files in the workspace"},
-        {"name": "workspace.write_file", "description": "Write files in the workspace"},
-        {"name": "runtime.run", "description": "Run an approved read-only system command"},
-        {"name": "workspace.sandbox", "description": "Write files and execute Python code in an isolated workspace", "tags": ["write", "run", "script", "python", "execute", "build", "test"]},
-        {"name": "vira.context", "description": "Return devices, consent, battery and health context"},
-    ]
-    catalog = ToolCatalog(specs)
+    # Use the real catalogue, not a hand-written subset: aliases, tags and
+    # descriptions are part of the retrieval contract.
+    catalog = ToolCatalog([*all_tools(), SandboxTool])
+
     cases = [
-        ("web_search", "search the web for today's news", "web.search"),
-        ("web_browse", "open this URL and read it", "web.browse"),
-        ("insights", "how much time did I spend on social apps this week", "vira.insights"),
-        ("database", "count devices in the database with a read-only SQL query", "database.query"),
-        ("schema", "what columns does the devices table have", "database.schema"),
-        ("rag", "search my saved documents for the project deadline", "vira.rag_search"),
-        ("read_file", "read a file in my workspace folder", "workspace.read_file"),
-        ("write_file", "write a file in my workspace folder", "workspace.write_file"),
-        ("runtime", "run a read-only system command", "runtime.run"),
-        ("workspace.sandbox", "write and run a Python script to calculate primes", "workspace.sandbox"),
-        ("context", "which of my devices are low on battery", "vira.context"),
+        # Device context
+        ("device_battery", "which of my devices is low on battery", "vira.context"),
+        ("device_health", "check the health warnings for my laptop", "vira.context"),
+        ("device_list", "what devices are linked to me", "vira.context"),
+        ("device_consent", "show the consent settings for my devices", "vira.context"),
+        ("battery_level", "what is the battery level of my phone", "vira.context"),
+        # Device insights
+        ("screen_time", "how much screen time did I have this week", "vira.insights"),
+        ("social_time", "how long did I spend in social apps today", "vira.insights"),
+        ("focus_summary", "summarise my focus and distraction patterns", "vira.insights"),
+        # Database
+        ("device_count", "run a SQL query to count the devices", "database.query"),
+        ("table_columns", "what columns does the devices table have", "database.schema"),
+        ("list_tables", "list all database tables", "database.tables"),
+        ("sql_examples", "show me a safe SQL example for counting rows", "database.examples"),
+        ("account_summary", "summarise my account activity", "database.account_summary"),
+        ("recent_chats", "how many chats and messages do I have", "vira.chat_statistics"),
+        # Workspace
+        ("read_config", "read the config file in my workspace", "workspace.read_file"),
+        ("write_notes", "write these notes to notes.md in my workspace", "workspace.write_file"),
+        ("list_folder", "list the files in the src folder", "workspace.list_directory"),
+        ("search_symbol", "search my workspace for the function parse_config", "workspace.search_files"),
+        ("code_todos", "find TODO comments in my code", "workspace.search_files"),
+        ("make_folder", "create a new folder called reports", "workspace.make_directory"),
+        ("run_tests", "run the project tests in a sandbox", "workspace.sandbox"),
+        ("python_script", "write and execute a Python script to calculate primes", "workspace.sandbox"),
+        ("install_package", "install pandas in an isolated environment", "workspace.sandbox"),
+        # Runtime
+        ("whoami", "who am I on this machine", "runtime.run"),
+        ("disk_usage", "show me the disk usage", "runtime.run"),
+        ("uptime", "how long has the server been up", "runtime.run"),
+        ("git_status", "show the git status of this repository", "runtime.run"),
+        ("list_processes", "list the running processes", "runtime.run"),
+        ("server_disk", "how much disk space is left on the server", "runtime.run"),
+        # Web
+        ("news", "search the web for today's news", "web.search"),
+        ("open_url", "open this URL and read the page", "web.browse"),
+        ("research_topic", "research the latest advances in local LLMs", "web.research"),
+        ("price", "find the current price of a Raspberry Pi 5", "web.search"),
+        ("docs_page", "browse the FastAPI documentation page", "web.browse"),
+        ("compare_sources", "compare several sources about MCP security", "web.research"),
+        # Knowledge and RAG
+        ("project_deadline", "search my saved documents for the project deadline", "vira.rag_search"),
+        ("meeting_notes", "find my notes from the architecture meeting", "vira.knowledge_search"),
+        ("remember_fact", "remember that my preferred editor is Neovim", "vira.knowledge_write"),
+        ("saved_pdf", "search my PDFs for the deployment checklist", "vira.rag_search"),
+        ("prior_decision", "what did I decide about the migration", "vira.knowledge_search"),
+        ("reading_list_doc", "find my saved notes about the reading list", "vira.knowledge_search"),
+        ("meeting_summary", "summarise my notes from the meeting", "vira.knowledge_search"),
+        ("doc_lookup", "look up the deployment checklist in my documents", "vira.rag_search"),
     ]
+
     results = []
     top1 = top3 = 0
     for name, query, expected in cases:
-        matches = [spec.name for spec in catalog.search(query, limit=3)]
+        matches = [entry.qualified_name for entry in catalog.search(query, limit=3)]
         hit1 = bool(matches) and matches[0] == expected
         hit3 = expected in matches
         top1 += 1 if hit1 else 0
@@ -78,10 +110,19 @@ def _tool_selection() -> SuiteResult:
             f"expected {expected}; got {', '.join(matches) or 'none'}",
             {"top1": hit1, "top3": hit3},
         ))
+    total = len(cases)
     return SuiteResult(
         "tool_selection",
-        "Read-only tool routing over a representative catalogue. Primary metric: top-1 accuracy; top-3 is reported for recovery.",
+        "Read-only tool routing over the real catalogue. Primary metric: top-1 "
+        "accuracy; top-3 is reported for recovery. Every case must be top-1 to pass.",
         results,
+        metrics={
+            "cases": total,
+            "top1": top1,
+            "top1_accuracy": round(top1 / total, 4),
+            "top3": top3,
+            "top3_accuracy": round(top3 / total, 4),
+        },
     )
 
 

@@ -6,15 +6,51 @@ import json
 import os
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
 from vira.tooling import ServerManifest, ToolContext, ToolRegistry, build_server
 from vira.tooling.servers.runtime import TOOLS as RUNTIME_TOOLS
 from vira.tooling.servers.workspace import TOOLS as WORKSPACE_TOOLS
-from vira.mcp.connection import MCPServerConnection
+from vira.mcp.connection import MCPConnectionError, MCPServerConnection
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# One real stdio smoke call per shipped domain. The web and vira calls fail on
+# purpose: they prove the tool executes across the MCP boundary without
+# depending on the public internet or a populated database.
+DOMAIN_SMOKE = {
+    "web": {
+        "module": "vira.mcp.servers.web.server",
+        "tools": {"search", "browse", "research"},
+        "call": ("browse", {"url": "http://127.0.0.1:9/"}),
+        "error": "web_browse_failed",
+    },
+    "runtime": {
+        "module": "vira.mcp.servers.runtime.server",
+        "tools": {"run"},
+        "call": ("run", {"command": ["whoami"]}),
+    },
+    "workspace": {
+        "module": "vira.mcp.servers.workspace.server",
+        "tools": {"list_directory", "make_directory", "read_file", "search_files", "write_file"},
+        "call": ("write_file", {"path": "hello.txt", "content": "hello"}),
+    },
+    "database": {
+        "module": "vira.mcp.servers.database.server",
+        "tools": {"tables", "schema", "examples", "account_summary", "query"},
+        "call": ("examples", {}),
+    },
+    "vira": {
+        "module": "vira.mcp.servers.vira_core.server",
+        "tools": {"context", "insights", "chat_statistics", "knowledge_search",
+                  "knowledge_write", "rag_search"},
+        "call": ("knowledge_search", {"query": "notes"}),
+        "error": "auth_required",
+        "env": {"VIRA_CALLER_USER_ID": ""},
+    },
+}
 
 
 class WorkspaceToolTests(unittest.IsolatedAsyncioTestCase):
@@ -57,6 +93,44 @@ class RuntimeToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.data.exit_code, 0)
 
 
+FLAKY_SERVER = textwrap.dedent(
+    """
+    import asyncio
+    import os
+    import pathlib
+
+    from mcp.server import Server
+    from mcp.server.stdio import stdio_server
+    from mcp.types import CallToolResult, TextContent, Tool
+
+    marker = pathlib.Path(os.environ["MCP_CRASH_MARKER"])
+    always = os.environ.get("MCP_ALWAYS_CRASH") == "1"
+    server = Server("flaky", version="1.0")
+
+    @server.list_tools()
+    async def list_tools():
+        return [Tool(
+            name="ping",
+            description="Return pong.",
+            inputSchema={"type": "object", "properties": {}},
+        )]
+
+    @server.call_tool()
+    async def call_tool(name, arguments):
+        if always or not marker.exists():
+            marker.write_text("crashed", encoding="utf-8")
+            os._exit(1)
+        return CallToolResult(content=[TextContent(type="text", text="pong")])
+
+    async def main():
+        async with stdio_server() as (read, write):
+            await server.run(read, write, server.create_initialization_options())
+
+    asyncio.run(main())
+    """
+).strip()
+
+
 class McpServerTests(unittest.IsolatedAsyncioTestCase):
     async def test_build_server_lists_domain_tools(self):
         server, registry = build_server(
@@ -74,28 +148,99 @@ class McpServerTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
-    async def test_real_stdio_workspace_server_lists_and_calls(self):
+    async def test_real_stdio_server_lists_and_calls_every_domain(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = {
-                **os.environ,
-                "PYTHONPATH": str(ROOT),
-                "VIRA_WORKSPACE_ROOT": tmp,
-                "VIRA_CALLER_USER_ID": "1",
-            }
-            connection = MCPServerConnection.stdio(
-                "workspace",
-                sys.executable,
-                ["-m", "vira.mcp.servers.workspace.server"],
-                env=env,
-            )
-            async with connection:
-                tools = await connection.session.list_tools()
-                names = {tool.name for tool in tools.tools}
-                self.assertIn("write_file", names)
-                self.assertIn("read_file", names)
-                call = await connection.session.call_tool(
-                    "write_file", {"path": "hello.txt", "content": "hello"}
-                )
-                envelope = json.loads(call.content[0].text)
-                self.assertTrue(envelope["ok"])
-                self.assertEqual(envelope["data"]["path"], "hello.txt")
+            for domain, case in DOMAIN_SMOKE.items():
+                with self.subTest(domain=domain):
+                    env = {
+                        **os.environ,
+                        "PYTHONPATH": str(ROOT),
+                        "VIRA_WORKSPACE_ROOT": tmp,
+                        "VIRA_CALLER_USER_ID": "1",
+                        **case.get("env", {}),
+                    }
+                    connection = MCPServerConnection.stdio(
+                        domain,
+                        sys.executable,
+                        ["-m", case["module"]],
+                        env=env,
+                    )
+                    async with connection:
+                        tools = await connection.session.list_tools()
+                        names = {tool.name for tool in tools.tools}
+                        self.assertEqual(names, case["tools"], domain)
+
+                        name, arguments = case["call"]
+                        call = await connection.session.call_tool(name, arguments)
+                        envelope = json.loads(call.content[0].text)
+                        if case.get("error"):
+                            self.assertFalse(envelope["ok"], domain)
+                            self.assertEqual(envelope["error"]["code"], case["error"], domain)
+                        else:
+                            self.assertTrue(envelope["ok"], envelope)
+                        if domain == "workspace":
+                            self.assertEqual(envelope["data"]["path"], "hello.txt")
+
+
+class McpRecoveryTests(unittest.IsolatedAsyncioTestCase):
+    def _flaky_connection(self, always: bool = False) -> MCPServerConnection:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        script = root / "flaky_server.py"
+        script.write_text(FLAKY_SERVER, encoding="utf-8")
+        env = {
+            **os.environ,
+            "PYTHONPATH": str(ROOT),
+            "MCP_CRASH_MARKER": str(root / "crashed.marker"),
+        }
+        if always:
+            env["MCP_ALWAYS_CRASH"] = "1"
+        return MCPServerConnection.stdio(
+            "flaky",
+            sys.executable,
+            [str(script)],
+            env=env,
+            connect_timeout=5,
+            operation_timeout=5,
+        )
+
+    async def test_crashed_server_reconnects_and_the_tool_succeeds(self):
+        connection = self._flaky_connection()
+        registry = ToolRegistry()
+        await registry.register_mcp_server(connection)
+        try:
+            result = await registry.get("flaky.ping").execute()
+        finally:
+            await connection.close()
+        self.assertFalse(result.isError, result.content[0].text)
+        self.assertEqual(result.content[0].text, "pong")
+
+    async def test_failed_reconnect_returns_a_retryable_structured_error(self):
+        connection = self._flaky_connection(always=True)
+        registry = ToolRegistry()
+        await registry.register_mcp_server(connection)
+        try:
+            result = await registry.get("flaky.ping").execute()
+        finally:
+            await connection.close()
+        self.assertTrue(result.isError)
+        self.assertIn("Retry", result.content[0].text)
+        self.assertEqual(result.structuredContent["error"]["code"], "mcp_unavailable")
+        self.assertTrue(result.structuredContent["error"]["retryable"])
+        self.assertTrue(result.structuredContent["error"]["next_steps"])
+
+    async def test_initialization_timeout_is_bounded(self):
+        connection = MCPServerConnection.stdio(
+            "slow",
+            sys.executable,
+            ["-c", "import time; time.sleep(5)"],
+            env={**os.environ, "PYTHONPATH": str(ROOT)},
+            connect_timeout=0.2,
+            operation_timeout=0.2,
+        )
+        with self.assertRaises(MCPConnectionError) as raised:
+            await connection.connect()
+        await connection.close()
+        self.assertIn("initialize", str(raised.exception))
+        self.assertIn("0.2s", str(raised.exception))

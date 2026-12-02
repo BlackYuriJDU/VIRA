@@ -8,6 +8,7 @@ from unittest import mock
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from vira.notifications import _deliver_one
 from vira.push.fcm import FCMSender
 
 
@@ -54,6 +55,11 @@ class FCMSenderTests(unittest.TestCase):
         self.assertEqual(payload["message"]["data"]["schedule_id"], "s1")
         self.assertEqual(
             post.call_args_list[1].args[2]["Authorization"], "Bearer access-123")
+
+    def test_push_none_is_a_quiet_noop(self):
+        item = {"id": "n1", "user_id": 1, "channel": "push"}
+        self.assertFalse(_deliver_one(
+            item, webhook_url=None, timeout=1, push_provider="none"))
 
     def test_send_many_counts_failures(self):
         with tempfile.TemporaryDirectory() as tmp:

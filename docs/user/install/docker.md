@@ -258,10 +258,15 @@ Environment overrides:
 | `VIRA_DATABASE_URL` | PostgreSQL URL instead of SQLite |
 | `VIRA_MASTER_KEY` / `VIRA_MASTER_KEY_FILE` | encryption key override |
 
+The tracked `config.yaml` keeps `auth.https_only: false` so the default
+`http://localhost:8000` first run can keep a session. Run
+`python -m vira doctor` if sign-in appears to succeed but the page returns to the
+login screen.
+
 Before exposing the server beyond localhost:
 
 - change `auth.secret_key`
-- enable `auth.https_only` behind TLS
+- set `auth.https_only: true` and terminate TLS at a trusted proxy
 - use a reverse proxy (Caddy, Traefik, nginx)
 - keep Ollama private
 - review device consent, tool permissions and quotas

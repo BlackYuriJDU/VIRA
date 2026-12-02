@@ -107,6 +107,84 @@ def check_config(path: Optional[str]) -> Check:
     return Check("configuration", "ok", f"Loaded {resolved}")
 
 
+def check_config_keys(config: Dict[str, Any]) -> Check:
+    from vira.config_schema import unknown_keys
+
+    unknown = unknown_keys(config)
+    if unknown:
+        shown = ", ".join(unknown[:12])
+        more = f" (+{len(unknown) - 12} more)" if len(unknown) > 12 else ""
+        return Check(
+            "config_keys", "warn",
+            f"{len(unknown)} unknown configuration key(s)",
+            detail=shown + more,
+            fix="Remove or rename the keys. config.yaml comments and "
+                "docs/reference/configuration.md list the supported keys.",
+        )
+    return Check("config_keys", "ok", "All configuration keys are known")
+
+
+def check_access(config: Dict[str, Any]) -> Check:
+    access = config.get("access") or {}
+    provider = str(access.get("provider") or "auto").strip().lower()
+    cloudflare = access.get("cloudflare") or {}
+    tailscale = access.get("tailscale") or {}
+    lan = access.get("lan") or {}
+
+    if provider not in {"auto", "cloudflare", "lan", "tailscale", "request", "custom"}:
+        return Check(
+            "access", "warn", f"Unknown access provider '{provider}'",
+            fix="Use auto, cloudflare, lan, tailscale, request or custom in access.provider.",
+        )
+    if provider == "cloudflare" and not (
+        cloudflare.get("public_url") or cloudflare.get("hostname")
+    ):
+        return Check(
+            "access", "warn", "Cloudflare is selected but no public URL or hostname is set",
+            fix="Set access.cloudflare.hostname (or public_url), or use access.provider: auto.",
+        )
+    if provider == "custom" and not str(access.get("public_url") or "").strip():
+        return Check(
+            "access", "warn", "custom access is selected but access.public_url is empty",
+            fix="Set access.public_url, or use access.provider: auto.",
+        )
+    if provider == "tailscale" and tailscale.get("enabled") is False:
+        return Check(
+            "access", "warn", "Tailscale is selected but access.tailscale.enabled is false",
+            fix="Enable Tailscale in this section, or use access.provider: auto.",
+        )
+    if provider == "lan" and lan.get("enabled") is False:
+        return Check(
+            "access", "warn", "LAN access is selected but access.lan.enabled is false",
+            fix="Enable LAN access in this section, or use access.provider: auto.",
+        )
+    return Check("access", "ok", f"Access provider: {provider}")
+
+
+def check_notifications(config: Dict[str, Any]) -> Check:
+    settings = config.get("notifications") or {}
+    provider = str(settings.get("push_provider") or "relay").strip().lower()
+    if provider not in {"relay", "fcm", "none"}:
+        return Check(
+            "notifications", "warn", f"Unknown push provider '{provider}'",
+            fix="Use relay, fcm or none in notifications.push_provider.",
+        )
+    if provider == "relay" and not str(settings.get("push_relay_url") or "").strip():
+        return Check(
+            "notifications", "warn", "Push relay is selected but notifications.push_relay_url is empty",
+            fix="Set notifications.push_relay_url, switch to fcm, or set push_provider: none.",
+        )
+    if provider == "fcm" and not (
+        str(settings.get("fcm_service_account_file") or "").strip()
+        and str(settings.get("fcm_project_id") or "").strip()
+    ):
+        return Check(
+            "notifications", "warn", "FCM is selected but its service account or project id is missing",
+            fix="Set notifications.fcm_service_account_file and notifications.fcm_project_id.",
+        )
+    return Check("notifications", "ok", f"Push provider: {provider}")
+
+
 def _run(command: List[str], timeout: float = 5.0) -> subprocess.CompletedProcess:
     return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
 
@@ -227,6 +305,51 @@ def check_model(config: Dict[str, Any], base_url: str, ollama_ok: bool) -> Check
     return Check("model", "ok", f"'{model}' is installed and ready", detail=detail)
 
 
+def _as_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def check_tls(config: Dict[str, Any], url: str) -> Check:
+    """Catch cookie/TLS mismatches before the browser silently drops a session."""
+    auth = config.get("auth") or {}
+    https_only = _as_bool(auth.get("https_only"), True)
+    scheme = parse.urlparse(url if "://" in url else f"http://{url}").scheme.lower()
+
+    access = config.get("access") or {}
+    cloudflare = access.get("cloudflare") or {}
+    public_url = str(access.get("public_url") or cloudflare.get("public_url") or "").strip()
+    hostname = str(cloudflare.get("hostname") or "").strip()
+    if not public_url and hostname:
+        public_url = hostname if "://" in hostname else f"https://{hostname}"
+    public_https = public_url.lower().startswith("https://")
+
+    if https_only and scheme != "https":
+        return Check(
+            "tls", "warn",
+            "Session cookies are Secure-only but the dashboard URL is plain HTTP",
+            detail=f"url: {url} · auth.https_only: true",
+            fix="For local HTTP set auth.https_only: false. For a public deployment open "
+                "the HTTPS URL and keep it true.",
+        )
+    if not https_only and (scheme == "https" or public_https):
+        endpoint = "the dashboard URL" if scheme == "https" else f"{public_url}"
+        return Check(
+            "tls", "warn",
+            "HTTPS is configured but the session cookie is not Secure-only",
+            detail=f"{endpoint} · auth.https_only: false",
+            fix="Set auth.https_only: true when TLS terminates at VIRA or a trusted proxy.",
+        )
+    if https_only:
+        return Check("tls", "ok", "Session cookies require HTTPS")
+    return Check("tls", "ok", "Local HTTP mode; keep this deployment local or on a trusted LAN")
+
+
 def check_port(url: str) -> Check:
     parsed = parse.urlparse(url if "://" in url else f"http://{url}")
     host = parsed.hostname or "127.0.0.1"
@@ -331,6 +454,9 @@ def run_doctor(config_path: Optional[str] = None, url: str = "http://localhost:8
     report = Report()
     report.add(check_config(config_path))
     config = load_config(config_path)
+    report.add(check_config_keys(config))
+    report.add(check_access(config))
+    report.add(check_notifications(config))
 
     if include_docker:
         report.add(check_docker())
@@ -340,6 +466,7 @@ def run_doctor(config_path: Optional[str] = None, url: str = "http://localhost:8
     report.add(ollama)
     report.add(check_model(config, base_url, ollama.status == "ok"))
     report.add(check_port(url))
+    report.add(check_tls(config, url))
     report.add(check_chatbot(config))
     report.add(check_database(config))
     report.add(check_master_key())
@@ -373,7 +500,7 @@ def print_report(report: Report, as_json: bool = False) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="vira doctor",
-        description="Check Docker, Ollama, the selected model, ports, the Chatbot, the database and the master key.",
+        description="Check config keys and coherence, Docker, Ollama, the model, ports, TLS/cookies, the Chatbot, the database and the master key.",
     )
     parser.add_argument("--url", default=os.environ.get("VIRA_URL", "http://localhost:8000"),
                         help="URL the server should answer on (default: http://localhost:8000)")

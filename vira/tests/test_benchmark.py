@@ -11,6 +11,7 @@ from vira.agent.benchmark import (
     scenario_unknown_tool,
     scenario_web_failure_recovery,
 )
+from vira.evaluation.suites import _tool_selection
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -22,6 +23,14 @@ class BenchmarkTests(unittest.TestCase):
     def test_all_scenarios_pass(self):
         for item in run_offline():
             self.assertTrue(item.passed, f"{item.name}: {item.detail}")
+
+    def test_tool_selection_matches_measured_baseline(self):
+        suite = _tool_selection()
+        self.assertGreaterEqual(suite.total, 40)
+        self.assertEqual(suite.passed, suite.total)
+        self.assertEqual(suite.metrics["top1"], suite.total)
+        self.assertEqual(suite.metrics["top1_accuracy"], 1.0)
+        self.assertEqual(suite.metrics["top3_accuracy"], 1.0)
 
     def test_individual_contracts(self):
         self.assertTrue(scenario_device_question().passed)

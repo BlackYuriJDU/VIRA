@@ -28,10 +28,10 @@ auth:
   secret_key: ""
   session_cookie_name: vira_session
   session_max_age: 86400        # seconds (24 hours)
-  # true when TLS is enabled directly or terminated by a trusted proxy.
-  # Public Cloudflare access is HTTPS. VIRA Link uses bearer credentials and
-  # is unaffected; the LAN web dashboard then requires the public HTTPS URL.
-  https_only: true
+  # Marks the session cookie Secure. Keep false for the default local HTTP
+  # first run. Set true when VIRA is served over HTTPS directly or through a
+  # trusted proxy; otherwise the browser will not store the session cookie.
+  https_only: false
   database_url: sqlite:///data/vira.sqlite3
 
 # ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ auth:
 #   custom     -> access.public_url
 # ---------------------------------------------------------------------------
 access:
-  provider: cloudflare
+  provider: auto
   # Legacy generic override used by provider: custom.
   public_url: null
 
@@ -58,8 +58,8 @@ access:
   # Set either public_url or hostname after creating the named tunnel.
   cloudflare:
     enabled: true
-    public_url: https://vira.santoshsinghinfra.com  # e.g. https://vira.example.com
-    hostname: vira.santoshsinghinfra.com            # e.g. vira.example.com (implies https)
+    public_url: null                # e.g. https://vira.example.com
+    hostname: null                  # e.g. vira.example.com (implies https)
     tunnel_name: vira
     tunnel_id: null                 # filled after guided creation
     service_url: http://127.0.0.1:8000
@@ -458,7 +458,7 @@ notifications:
   webhook_url: ""
   webhook_timeout_seconds: 10
   max_attempts: 3
-  push_provider: relay              # relay | fcm
+  push_provider: none               # none | relay | fcm
   push_relay_url: ""
   push_relay_token: ""
   push_timeout_seconds: 10

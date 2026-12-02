@@ -1,0 +1,84 @@
+name: External tester report
+description: Tell us what happened when you installed VIRA and ran the demo.
+title: "tester: "
+labels: ["tester-feedback", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Short, specific notes are more useful than a perfect
+        write-up. Remove passwords, tokens, usernames, URLs and device IDs before
+        posting.
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and hardware
+      placeholder: "Ubuntu 24.04, 16 GB RAM, no GPU"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - One-command installer
+        - Docker Compose from a clone
+        - Source with Python
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: Time to the dashboard
+      placeholder: "12 minutes"
+    validations:
+      required: true
+  - type: checkboxes
+    id: demo
+    attributes:
+      label: What worked?
+      options:
+        - label: I reached the dashboard and created the admin account.
+        - label: The device question used a real tool call.
+        - label: The database question used a real tool call.
+        - label: I understood why write queries are rejected.
+        - label: I found the tool-call or permission view.
+  - type: textarea
+    id: pitch
+    attributes:
+      label: In one sentence, what is VIRA and who is it for?
+      description: Write what you actually thought, not what the README says.
+      placeholder: "It is a..."
+    validations:
+      required: true
+  - type: dropdown
+    id: trust
+    attributes:
+      label: How much would you trust it with your own notes and devices today?
+      options:
+        - "1 — not yet"
+        - "2"
+        - "3 — with more evidence"
+        - "4"
+        - "5 — yes"
+    validations:
+      required: true
+  - type: textarea
+    id: blockers
+    attributes:
+      label: Where did you get stuck?
+      description: Exact wording, commands and the screen you were on.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots (redacted)
+      description: Leave this blank if it contains private data.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Use of this report
+      options:
+        - label: You may quote this report anonymously in the showcase or release notes.

@@ -332,10 +332,12 @@ def test_shipped_config_auto_approves_sandbox_operations():
     config_path = Path(__file__).resolve().parents[2] / "config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     approval_config = config["security"]["approvals"]
-    assert "sandbox" in approval_config.get("safe_tools", [])
+    # Config and tool names are qualified after the tooling migration.
+    assert "workspace.sandbox" in approval_config.get("safe_tools", [])
     for operation in ("write", "execute", "install", "run", "delete_file"):
         assert approvals.approval_reason(
-            "sandbox", "execute", {"operation": operation}, approval_config) is None
+            "workspace.sandbox", "execute", {"operation": operation},
+            approval_config) is None
     # Other destructive tools remain gated.
     assert approvals.approval_reason(
-        "filesystem", "execute", {"operation": "write"}, approval_config)
+        "workspace.write_file", "execute", {"operation": "write"}, approval_config)

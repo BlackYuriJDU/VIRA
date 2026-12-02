@@ -125,34 +125,44 @@ that data; daily summaries load from rollups; export/delete covers all stores.
   battery/health and a compact usage summary.
 - [x] **Persistent vector store and RAG backend**: `rag_documents`, `rag_chunks`,
   `memory_embeddings`, cosine search, optional Ollama embeddings and a `rag_search` tool.
-- [~] **Model router**: provider failover and local-first routing exist; token
-  budgets/cost accounting remain.
+- [x] **Model router**: provider failover and local-first routing exist; token
+  budgets and cost accounting are enforced by `vira/llm/usage.py` and
+  `/api/v1/admin/quotas`.
 - [~] **Versioned agent prompts**: definitions carry versions; a general prompt
-  registry/rollback is next.
-- [ ] **Guardrails**: prompt injection handling, tool allow-lists, secret
-  redaction, output validation, destructive-action approval.
+  registry/rollback is still missing.
+- [x] **Guardrails**: tool allow-lists and policies (`vira/tooling/policy.py`),
+  secret redaction (`vira/security/redaction.py`), output validation
+  (`vira/tooling/contract.py`) and destructive-action approvals
+  (`vira/security/approvals.py`) are implemented. Prompt injection is mitigated
+  by permissions and isolation but is not solved; residual risk is documented in
+  the [threat model](../security/threat-model.md).
 - [x] **Evaluation tests** for tool selection, dynamic expansion, memory ranking,
   specialist definitions and run events; golden conversations remain next.
-- [ ] **Agent scheduler**: daily/weekly reviews, reminders, anomaly checks,
-  budgeted background reasoning.
+- [x] **Agent scheduler**: daily/weekly reviews, reminders and budgeted
+  background reasoning run through `vira/agent/proactive.py`, the schedule API
+  and notification delivery. Anomaly checks remain tracked as P2-04 in the
+  [execution roadmap](execution.md).
 
 **Exit criteria:** an agent run survives restart; every tool call is attributable
 and auditable; specialist agents answer common insight questions reliably.
 
 ### P3 — Insight product
 
-- [ ] **Insight API v2**: daily/weekly summaries, trends, comparisons, top apps,
-  categories, focus, health, device fleet, explanation references.
-- [ ] **Explainability**: every recommendation links to aggregate metrics and
-  the events/rollups that produced it.
-- [ ] **Feedback loop**: useful/not useful, mute a recommendation, tune
-  thresholds; store per user and per insight type.
-- [ ] **Goal and preference model**: study goals, screen-time limits, focus
-  windows, quiet hours, notification preferences.
-- [ ] **Action layer**: start focus session, suggest app limits, schedule break,
-  create reminder, ask user for approval.
-- [ ] **Weekly review generation** with server-side scheduling and delivery.
-- [ ] **Admin fleet insights**: aggregate health, privacy-safe trends.
+- [x] **Insight API v2**: `/api/v1/insights/v2/summary` and `/v2/trends`
+  provide daily/weekly periods, trends, comparisons, top apps, categories,
+  focus, health and fleet views.
+- [x] **Explainability**: every v2 recommendation carries an aggregate metric,
+  value, date range and `insight_daily` rows.
+- [x] **Feedback loop**: `/api/v1/insights/v2/feedback` stores useful/not-useful
+  and mutes recommendations for later reports.
+- [x] **Goal and preference model**: `/api/v1/insights/v2/goals` stores focus
+  targets, daily limits, focus windows and quiet hours; reports include progress.
+- [x] **Action layer**: `/api/v1/insights/v2/actions/focus-session` creates an
+  approval, then queues a `focus.start` device command and audits both steps.
+- [x] **Weekly review generation**: the focus coach's weekly mode and the
+  proactive scheduler deliver it through in-app/webhook notifications.
+- [x] **Admin fleet insights**: `/api/v1/insights/fleet` returns privacy-safe
+  aggregate device health and battery state.
 
 ### P4 — Ecosystem and scale
 
@@ -180,12 +190,23 @@ Full design notes: [P4_ECOSYSTEM.md](../designs/p4-ecosystem.md).
 ### P5 — Operations and security
 
 - [x] TLS termination, CSRF protection, secure cookie settings, CORS policy, security headers and real client-IP rate limiting.
-- [ ] Dependency/security scanning and signed release artifacts.
-- [ ] Alerting for failed outbox, credential expiry, queue backlog, agent
-  failures and disk/database pressure.
-- [ ] Disaster recovery drill and documented RPO/RTO.
-- [ ] Tenant/user isolation tests and fuzzing for ingestion, auth and tools.
-- [ ] Accessibility and localization of server-rendered UI.
+- [x] Dependency/security scanning: `.github/workflows/security.yml` runs
+  gitleaks and pip-audit. Signed release artifacts remain an owner action
+  (P3-04 in the execution roadmap).
+- [x] Alerting for failed outbox, credential expiry, queue backlog, agent
+  failures, disk/database pressure and ingest anomalies: `/api/v1/ops/alerts`
+  returns actionable alerts with runbook links.
+- [x] Disaster recovery drill and documented RPO/RTO: `scripts/backup_drill.py`
+  and the [backup/restore runbook](../runbooks/backup-restore.md).
+- [x] Tenant/user isolation tests for ingestion, auth and tools
+  (`vira/tests/test_security_phase3.py`).
+- [ ] Fuzzing for ingestion, auth and tools — tracked as P2-05 in the execution
+  roadmap.
+- [x] Accessibility smoke checks for the server-rendered UI: language, headings,
+  alt text, accessible control names, icon-button names, tab order, skip links
+  and focus-visible styles (`vira/tests/test_accessibility.py`).
+- [deferred] Full localization pass. The UI declares `lang="en"`; message
+  catalogues and RTL layouts are not part of the current phase.
 
 ---
 

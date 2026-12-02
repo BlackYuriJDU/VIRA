@@ -208,28 +208,8 @@ def build_admin_router(kernel, deps: dict, stream_manager) -> APIRouter:
 
     @router.get("/ops/alerts")
     async def alerts(actor: UserPrincipal = Depends(admin)):
-        counts = database.outbox_counts()
-        job_stats = jobs.stats()
-        devices = device_store.health_summary()
-        alerts = []
-        if counts.get("dead_letter", 0):
-            alerts.append({"level": "error", "kind": "outbox",
-                           "message": f"{counts['dead_letter']} dead-letter event(s)"})
-        if counts.get("pending", 0) > 1000:
-            alerts.append({"level": "warning", "kind": "outbox",
-                           "message": f"{counts['pending']} pending outbox event(s)"})
-        if job_stats.get("dead", 0):
-            alerts.append({"level": "error", "kind": "jobs",
-                           "message": f"{job_stats['dead']} dead job(s)"})
-        if job_stats.get("pending", 0) > 100:
-            alerts.append({"level": "warning", "kind": "jobs",
-                           "message": f"{job_stats['pending']} pending job(s)"})
-        stale = [d for d in devices.get("devices", []) if d.get("status") == "active"
-                 and not d.get("last_seen_at")]
-        if stale:
-            alerts.append({"level": "warning", "kind": "devices",
-                           "message": f"{len(stale)} active device(s) never seen"})
-        return {"alerts": alerts, "counts": counts, "jobs": job_stats}
+        from vira.ops.alerts import collect_alerts
+        return collect_alerts()
 
     @router.get("/ops/devices/health")
     async def devices_health(actor: UserPrincipal = Depends(admin)):

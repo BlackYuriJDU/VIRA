@@ -91,7 +91,8 @@ The framework supplies:
 - JSON Schemas;
 - input validation;
 - timeouts;
-- typed error envelope;
+- typed error envelope (`invalid_arguments`, `invalid_output`, `timeout` and
+  tool-specific failures);
 - MCP tool descriptor;
 - audit-friendly output.
 
@@ -186,6 +187,22 @@ ToolPolicy(
 
 Policies are applied at discovery and execution. MCP server allow-lists remain
 an additional layer.
+
+## MCP failure recovery
+
+MCP connections are lazy, bounded and self-healing:
+
+- initialization is wrapped in `connect_timeout` (default 10s);
+- a tool call is wrapped in `operation_timeout` (default 60s);
+- if a call fails because the server crashed or went away, the connection is
+  closed, a fresh session is opened and the call is retried once;
+- a failed retry returns an `mcp_unavailable` error marked `retryable`, with
+  next steps to retry and check the server command/environment;
+- a remote tool that returns `isError` is not retried, because that is an
+  application result rather than a transport failure.
+
+Covered by `vira/tests/test_tooling_servers.py::McpRecoveryTests`, including a
+real stdio server that exits mid-session and a bounded initialization timeout.
 
 ## Adding a domain
 

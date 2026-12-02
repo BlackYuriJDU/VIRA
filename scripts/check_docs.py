@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Fail on broken relative links and removed repository paths in Markdown.
+
+This is intentionally dependency-free so it can run before the docs toolchain is
+installed. It is wired into the docs workflow and can be run locally with::
+
+    python3 scripts/check_docs.py
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+
+REMOVED_PATHS = ("vira/tools/", "vira/tools.py")
+REMOVED_SYMBOLS = (re.compile(r"\bvira\.tools\b"),)
+
+# These pages intentionally discuss the removed package as history.
+HISTORICAL_ALLOWLIST = {
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "docs/dev/architecture/tooling.md",
+    "docs/dev/roadmap/execution.md",
+    "docs/dev/roadmap/server.md",
+}
+
+LINK = re.compile(r"\]\(([^)]+)\)")
+HTML_LINK = re.compile(r"""(?:href|src)=["']([^"']+)["']""")
+FENCE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
+
+EXTERNAL_SCHEMES = {"http", "https", "mailto", "tel", "data", "javascript"}
+
+
+def markdown_files() -> list[Path]:
+    """Tracked plus untracked-but-not-ignored Markdown, excluding build output."""
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        paths = [ROOT / line.strip() for line in result.stdout.splitlines() if line.strip()]
+        if paths:
+            return sorted(path for path in paths if path.is_file())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return sorted(
+        path for path in ROOT.rglob("*.md")
+        if not any(part in {".git", ".venv", "site", "site-pdf", "dist", "build",
+                            "node_modules", ".dart_tool", "__pycache__"}
+                   for part in path.relative_to(ROOT).parts)
+    )
+
+
+def _strip_code(text: str) -> str:
+    """Blank fenced and inline code while keeping line numbers stable."""
+    def blank(match: re.Match) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    text = FENCE.sub(blank, text)
+    return INLINE_CODE.sub(lambda match: " " * len(match.group(0)), text)
+
+
+def _destination(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("<") and raw.endswith(">"):
+        raw = raw[1:-1].strip()
+    # Markdown allows a title: [text](path "title").
+    if raw and raw[0] not in ("'", '"') and " " in raw:
+        raw = raw.split(" ", 1)[0]
+    return raw.strip().strip("'\"")
+
+
+def _resolve(source: Path, destination: str) -> tuple[bool, str]:
+    parsed = urlparse(destination)
+    if parsed.scheme.lower() in EXTERNAL_SCHEMES:
+        return True, ""
+    if not destination or destination.startswith("#"):
+        return True, ""
+    path_text = unquote(parsed.path)
+    if not path_text:
+        return True, ""
+    if path_text.startswith("/"):
+        base = ROOT
+        path_text = path_text.lstrip("/")
+    else:
+        base = source.parent
+    candidate = (base / path_text).resolve()
+    root = ROOT.resolve()
+    if candidate != root and root not in candidate.parents:
+        return False, "link escapes the repository"
+    if candidate.exists():
+        return True, ""
+    if not candidate.suffix:
+        for suffix in (".md", "/index.md", "/README.md"):
+            alt = Path(str(candidate) + suffix) if suffix.startswith(".") else candidate / suffix.lstrip("/")
+            if alt.exists():
+                return True, ""
+    return False, f"missing target {candidate.relative_to(root)}"
+
+
+def check_file(path: Path) -> list[str]:
+    relative = path.relative_to(ROOT).as_posix()
+    text = path.read_text(encoding="utf-8", errors="replace")
+    clean = _strip_code(text)
+    failures: list[str] = []
+
+    for line_number, line in enumerate(clean.splitlines(), 1):
+        for pattern in (LINK, HTML_LINK):
+            for raw in pattern.findall(line):
+                destination = _destination(raw)
+                ok, reason = _resolve(path, destination)
+                if not ok:
+                    failures.append(
+                        f"{relative}:{line_number}: {reason} ({destination!r})"
+                    )
+
+    if relative in HISTORICAL_ALLOWLIST:
+        return failures
+
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if any(marker in line for marker in REMOVED_PATHS):
+            failures.append(
+                f"{relative}:{line_number}: references a removed path; use vira/tooling/"
+            )
+        if any(pattern.search(line) for pattern in REMOVED_SYMBOLS):
+            failures.append(
+                f"{relative}:{line_number}: references the removed vira.tools package"
+            )
+    return failures
+
+
+def main() -> int:
+    failures: list[str] = []
+    for path in markdown_files():
+        failures.extend(check_file(path))
+
+    if failures:
+        for failure in failures:
+            print(failure)
+        print(f"\n{len(failures)} documentation problem(s) found.")
+        return 1
+    print(f"Checked {len(markdown_files())} Markdown file(s): no broken links or stale paths.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

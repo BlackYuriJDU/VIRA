@@ -21,6 +21,29 @@ machine that will serve users.
 
 Offline result: **7/7 scenarios passed**.
 
+## Tool-selection retrieval (offline)
+
+The agent-platform evaluation also measures tool discovery against the real
+catalogue, not a hand-written subset. It records top-1 and top-3 accuracy for 43
+realistic device, database, workspace, runtime, web, knowledge and RAG queries.
+
+| Metric | Result |
+|---|---|
+| Cases | 43 |
+| Top-1 | 43/43 (100%) |
+| Top-3 | 43/43 (100%) |
+
+Retrieval uses descriptions, `when_to_use`, tags, aliases and lightweight stems
+(no embeddings or network calls by default). A regression below 100% top-1 fails
+`python3 -m pytest vira/tests/test_benchmark.py -q`.
+
+```bash
+python3 scripts/evaluate.py
+```
+
+The full per-case table is in the
+[agent platform evaluation](../evaluations/agent-platform.md#tool_selection).
+
 ## Live run
 
 The current live result is recorded separately in the

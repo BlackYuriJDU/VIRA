@@ -19,11 +19,22 @@ _STOP = {
     "please", "into", "about", "help", "need", "want", "make", "using", "via",
 }
 
+# Lightweight stems for the verbs and nouns models actually use in tool
+# queries. A full stemmer would add a dependency for little benefit here.
+_STEM = {
+    "creating": "create", "writing": "write", "reading": "read",
+    "searching": "search", "listing": "list", "opening": "open",
+    "running": "run", "building": "build", "testing": "test",
+    "installing": "install", "executing": "execute", "browsing": "browse",
+    "summarising": "summarise", "summarizing": "summarize",
+}
+
 
 def _tokens(value: str) -> set[str]:
     words = {word for word in _WORD.findall((value or "").lower()) if word not in _STOP}
     expanded = set(words)
     for word in words:
+        expanded.add(_STEM.get(word, word))
         if len(word) >= 4 and word.endswith("s"):
             expanded.add(word[:-1])
     return expanded

@@ -53,6 +53,7 @@ class RuntimeRunTool(BaseTool):
     )
     category = "runtime"
     tags = ("runtime", "shell", "system", "disk", "process", "git", "read-only")
+    aliases = ("whoami", "machine", "hostname", "processes", "running", "uptime", "command")
     side_effects = ToolSideEffects.execute
     idempotent = False
     timeout_seconds = 65

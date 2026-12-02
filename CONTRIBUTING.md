@@ -73,7 +73,8 @@ enforces consent, access, retention and approval.
 | `vira/agent/` | agent loop, definitions, lessons, examples |
 | `vira/agent_runtime/`, `vira/agent_orchestration/` | runtime, runs, workflows |
 | `vira/memory/`, `vira/rag/`, `vira/insights/` | memory ranking, RAG, device insights |
-| `vira/tools/` | tool registry, built-ins, MCP, sandbox, database tools |
+| `vira/tooling/` | Pydantic-first tool contract, catalog, registry, policies and domain packs |
+| `vira/mcp/servers/` | stdio entrypoints for the `web`, `runtime`, `workspace`, `database` and `vira` domains |
 | `vira/security/` | approvals and redaction |
 | `vira/generated/` | approval-gated generated tools/agents |
 | `vira/evaluation/` | deterministic platform evaluation |

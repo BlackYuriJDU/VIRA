@@ -6,6 +6,10 @@ server enough structured data to power useful agents later.
 
 Legend: **Done** · **Now** · **Next** · **Later**
 
+Checklist status: `[x]` done, `[ ]` actively tracked in the
+[execution roadmap](execution.md) P2/P3, `[deferred]` explicitly deferred until
+after that, `[owner]` needs credentials or store accounts outside the repository.
+
 ---
 
 ## 1. Product principles
@@ -221,9 +225,9 @@ device.battery.state             battery level, charging, temperature
 - [x] Insights page
 - [x] Permission state and settings deep-link
 - [x] Lifecycle resume re-check
-- [ ] Validate category catalogue against real user data
-- [ ] Add more granular session boundaries (launch/close events)
-- [ ] Add local “today vs yesterday” and “week trend” comparisons
+- [deferred] Validate category catalogue against real user data
+- [deferred] Add more granular session boundaries (launch/close events)
+- [deferred] Add local “today vs yesterday” and “week trend” comparisons
 
 ### Phase 2 — Screen, focus and device health — **Done**
 
@@ -235,7 +239,7 @@ device.battery.state             battery level, charging, temperature
 - [x] Local JSON export and per-collector/local-history delete
 - [x] Storage, memory, thermal and battery-temperature health signals
 - [x] Desktop idle state (GNOME Wayland Mutter idle monitor, X11, KDE, Windows, macOS)
-- [ ] Background notifications for rest reminders (in-app reminders are done; OS notification scheduling is deployment work)
+- [x] Background notifications for rest reminders (local reminder scheduling; OS-backed on Android/iOS/macOS/Windows, foreground timer on Linux/web)
 
 ### Phase 3 — Desktop active-window usage — **Done**
 
@@ -247,19 +251,19 @@ device.battery.state             battery level, charging, temperature
 - [x] macOS frontmost application collector (osascript, lsappinfo fallback)
 - [x] Desktop app category mapping (firefox, chrome, code, etc.)
 - [x] Desktop Insights parity through the shared usage ledger
-- [ ] Native Windows/macOS window probes without PowerShell/osascript (performance polish)
-- [ ] GNOME extension auto-install/onboarding flow
+- [deferred] Native Windows/macOS window probes without PowerShell/osascript (performance polish)
+- [deferred] GNOME extension auto-install/onboarding flow
 
-### Phase 4 — Context signals — **In progress, opt-in**
+### Phase 4 — Context signals — **Deferred, opt-in**
 
-- [ ] Notification volume/source app (requires Notification Access service)
-- [ ] Calendar busy/free blocks (requires runtime calendar permission)
+- [deferred] Notification volume/source app (requires Notification Access service)
+- [deferred] Calendar busy/free blocks (requires runtime calendar permission)
 - [x] Focus/study session tracking (manual start/stop, local ledger, `device.focus.session` event)
-- [ ] Media playback and meeting duration (requires media/notification session access)
-- [ ] Browser/domain usage with allow-list (requires a browser extension or local history opt-in)
-- [ ] Location/places with explicit consent (requires location permission flow)
-- [ ] Health data with explicit consent (Health Connect / vendor platform)
-- [ ] Ambient environment sensors where available (hardware dependent)
+- [deferred] Media playback and meeting duration (requires media/notification session access)
+- [deferred] Browser/domain usage with allow-list (requires a browser extension or local history opt-in)
+- [deferred] Location/places with explicit consent (requires location permission flow)
+- [deferred] Health data with explicit consent (Health Connect / vendor platform)
+- [deferred] Ambient environment sensors where available (hardware dependent)
 
 ### Phase 5 — On-device intelligence — **Done (rule-based)**
 
@@ -268,8 +272,8 @@ device.battery.state             battery level, charging, temperature
 - [x] Aggregation before upload (interval aggregates, not raw app titles)
 - [x] Local context API (`InsightEngine` + server `/api/v1/insights/context`)
 - [x] Offline recommendations for focus, study and wellbeing
-- [ ] User feedback loop (“useful / not useful”) stored locally
-- [ ] Late-night usage detection (needs hourly buckets)
+- [deferred] User feedback loop (“useful / not useful”) stored locally
+- [deferred] Late-night usage detection (needs hourly buckets)
 
 ### Phase 6 — Server and agent integration — **In progress**
 
@@ -279,27 +283,27 @@ device.battery.state             battery level, charging, temperature
 - [x] Server-side aggregation of app/session/focus/battery/health events
 - [x] `insights` tool registered for ChatAgent (uses the authenticated user/device context)
 - [x] Device context threaded through ChatAgent → AgentLoop → local tools
-- [ ] Server-side app catalogue and category enrichment (client categories are used today)
+- [deferred] Server-side app catalogue and category enrichment (client categories are used today)
 - [x] Insight-aware ChatAgent (answers usage/focus/wellbeing questions via the `insights` tool)
-- [ ] Dedicated specialist student/focus agent
-- [ ] Dedicated specialist digital wellbeing agent
-- [ ] Dedicated specialist habit/routine agent
-- [ ] Recommendation explanations with event references
-- [ ] Retention, export and deletion workflows across client/server
+- [x] Dedicated specialist student/focus agent (`focus-coach`)
+- [x] Dedicated specialist digital wellbeing agent (`focus-coach`)
+- [deferred] Dedicated specialist habit/routine agent
+- [x] Recommendation explanations with event references (`/api/v1/insights/v2/summary` evidence rows)
+- [x] Retention, export and deletion workflows across client/server (`/api/v1/account/export` and `/api/v1/account/data`)
 
 ### Phase 7 — Product hardening — **Partial**
 
-- [ ] Background execution and reliable scheduling (requires platform workers)
-- [ ] Battery-optimisation guidance per OEM
-- [ ] Encrypted local outbox/ledger (needs key migration)
+- [deferred] Background execution and reliable scheduling (requires platform workers)
+- [deferred] Battery-optimisation guidance per OEM
+- [deferred] Encrypted local outbox/ledger (needs key migration)
 - [x] QR/one-tap device pairing (server-issued single-use code; Android QR scan, Linux paste; Cloudflare/LAN endpoint list with automatic failover)
-- [ ] Multi-user account switching on one device (sign out/unlink exists)
-- [ ] Notification permission and quiet-hours support (in-app reminders and an honest permission state exist; OS scheduling is deferred)
+- [deferred] Multi-user account switching on one device (sign out/unlink exists)
+- [x] Notification permission and quiet-hours support (OS permission prompt, scheduled local reminders, server-enforced quiet hours)
 - [x] Admin control panel in VIRA Link: server health, agents, users, fleet, audit
 - [x] Signed Android releases via optional CI secrets (iOS/macOS signing still needs Apple credentials)
-- [ ] iOS/macOS signing, notarization, store metadata and submission automation
+- [owner] iOS/macOS signing, notarization, store metadata and submission automation — needs Apple/store credentials
 - [x] Crash reporting with opt-in and redaction
-- [ ] Accessibility and localization pass
+- [deferred] Client accessibility and localization pass (server UI has static smoke checks; client screens and message catalogues are later)
 - [x] Manual end-to-end verification against a live VIRA server
 
 ---

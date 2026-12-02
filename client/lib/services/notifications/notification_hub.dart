@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../app/app_controller.dart';
+import '../../core/models/agent_inbox.dart';
 import 'firebase_push.dart';
 import 'local_notifications.dart';
+import 'reminder_plan.dart';
 
 /// Keeps a live notification stream open while VIRA Link is connected.
 ///
@@ -18,6 +20,8 @@ class NotificationHub {
 
   StreamSubscription<dynamic>? _subscription;
   Timer? _retry;
+  Timer? _scheduleSync;
+  final Set<String> _scheduledKeys = {};
   AppController? _controller;
   bool _running = false;
   Future<void>? _starting;
@@ -40,7 +44,15 @@ class NotificationHub {
         onOpen: () async => controller.requestModule('inbox'),
       );
       await PushRegistrationService.instance.start(controller);
-      if (_running) _connect();
+      if (_running) {
+        _connect();
+        unawaited(_syncSchedules());
+        _scheduleSync?.cancel();
+        _scheduleSync = Timer.periodic(
+          const Duration(minutes: 15),
+          (_) => unawaited(_syncSchedules()),
+        );
+      }
     } on Object catch (error) {
       _running = false;
       debugPrint('Notification hub failed to start: $error');
@@ -54,8 +66,51 @@ class NotificationHub {
     _starting = null;
     _retry?.cancel();
     _retry = null;
+    _scheduleSync?.cancel();
+    _scheduleSync = null;
+    // OS-scheduled reminders intentionally survive leaving the app. Only the
+    // in-process timers (Linux/web) are stopped here.
+    LocalNotifications.instance.cancelForegroundTimers();
+    _scheduledKeys.clear();
     _subscription?.cancel();
     _subscription = null;
+  }
+
+  Future<void> _syncSchedules() async {
+    final controller = _controller;
+    final api = controller?.api;
+    if (controller == null || api == null || !controller.isConnected) return;
+    if (!controller.notificationsEnabled) {
+      for (final key in _scheduledKeys) {
+        await LocalNotifications.instance.cancel(key);
+      }
+      _scheduledKeys.clear();
+      return;
+    }
+    List<AgentSchedule> schedules;
+    try {
+      schedules = await api.agentSchedules();
+    } on Object catch (error) {
+      debugPrint('Could not sync notification schedules: $error');
+      return;
+    }
+    final active = <String>{};
+    for (final schedule in schedules) {
+      final plan = planForSchedule(schedule);
+      if (plan == null) {
+        await LocalNotifications.instance.cancel('schedule:${schedule.id}');
+        continue;
+      }
+      if (await LocalNotifications.instance.schedule(plan)) {
+        active.add(plan.key);
+      }
+    }
+    for (final key in _scheduledKeys.difference(active)) {
+      await LocalNotifications.instance.cancel(key);
+    }
+    _scheduledKeys
+      ..clear()
+      ..addAll(active);
   }
 
   /// Requests notification permission, starting the local notification plugin
@@ -64,7 +119,9 @@ class NotificationHub {
     if (controller != null) await start(controller);
     final local = await LocalNotifications.instance.requestPermission();
     final push = await PushRegistrationService.instance.requestPermission();
-    return local || push;
+    final granted = local || push;
+    if (granted) unawaited(_syncSchedules());
+    return granted;
   }
 
   void _connect() {

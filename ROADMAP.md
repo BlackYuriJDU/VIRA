@@ -3,7 +3,7 @@
 Status: active product and engineering roadmap  
 Last updated: 2026-11-20  
 Owner: maintainers  
-Related subsystem roadmaps: [server](docs/dev/roadmap/server.md), [client](docs/dev/roadmap/client.md), [agents](docs/dev/roadmap/agents.md)
+Related roadmaps: [execution plan](docs/dev/roadmap/execution.md) (the task-level queue for agents and contributors), [server](docs/dev/roadmap/server.md), [client](docs/dev/roadmap/client.md), [agents](docs/dev/roadmap/agents.md)
 
 This roadmap is about **maturing the framework into a product people can understand,
 install, trust and adopt**. It deliberately separates what exists today from what
@@ -39,12 +39,11 @@ works now, not with unbuilt research.
 These are **not** current product claims. They belong to later phases or stay
 deferred.
 
-- Verified AI-generated tools or agents.
 - Signed/notarized Apple store builds (artifacts exist; signing is owner work).
-- A Rust rewrite of the core.
 - A plugin ecosystem with broad third-party adoption.
 - Always-on sensing by default.
 - A hosted SaaS product.
+- Full UI localization.
 
 ---
 
@@ -58,6 +57,8 @@ deferred.
   measurable user base.
 - Keep the subsystem roadmaps for implementation detail; this file owns product
   priorities, acceptance criteria and public positioning.
+- Use the [execution roadmap](docs/dev/roadmap/execution.md) as the concrete work
+  queue. It is the task-level plan an agent or contributor should pick up first.
 
 ---
 
@@ -81,15 +82,13 @@ first. This phase fixes the story and proves it with a reproducible demo.
   - what is not built yet;
   - a 5-minute demo link;
   - security and privacy evidence.
-- [ ] Update the GitHub repository description to match the README. **Owner action;
-  GitHub CLI/authentication is not available in this environment.** Suggested copy:
-  > Self-hosted, local-first context and tool server for AI agents: private device
-  > signals, memory, MCP tools and a control center.
-- [ ] Add focused repository topics: `local-first`, `ai-agents`, `mcp`, `self-hosted`,
-  `privacy`, `ollama`, `agent-platform`. **Owner action.**
-- [x] Remove or clearly mark as roadmap: “AI-OS”, “verifiable AI-generated tools”,
-  and any claim that is not backed by code or tests. The README now separates
-  “works today” from “not built yet”.
+- [x] Update the GitHub repository description to match the README. Current copy:
+  > Run AI agents on your own hardware. VIRA gives them a permissioned way to reach
+  > your devices, notes and tools — with an audit log and a dashboard you control.
+- [x] Add focused repository topics: `self-hosted`, `local-ai`, `ai-agents`,
+  `ollama`, `mcp`, `privacy`, `homelab`, `personal-ai`, `device-management`.
+- [x] Remove or clearly mark as roadmap any claim that is not backed by code or
+  tests. The README now separates “works today” from “not built yet”.
 - [x] Add a “What works today / What is not built yet” table to the README.
 - [x] Document the macOS client gap and the web/PWA workaround.
 
@@ -144,12 +143,11 @@ first. This phase fixes the story and proves it with a reproducible demo.
 - [x] A new user can install and run the demo in under 10 minutes.
 - [x] The demo visibly shows a real tool call and a real answer, with no hand-written
   SQL required.
-- [x] The README and roadmap tell the same story. The GitHub description still needs
-  the owner edit above.
-- [x] No public page in the repository headlines unbuilt verification, an AI-OS, or
-  a Rust rewrite.
-- [ ] At least 5 external testers complete the demo; at least 4 can repeat the
-  positioning in one sentence. **External validation pending.**
+- [x] The README, roadmap and GitHub description tell the same story.
+- [x] No public page in the repository headlines capabilities that are not
+  backed by code or tests.
+- [owner] At least 5 external testers complete the demo; at least 4 can repeat
+  the positioning in one sentence. **External validation pending.**
 
 ---
 
@@ -183,7 +181,7 @@ This phase makes the first 15 minutes reliable.
   - an explicit “tool use may be unreliable below X” warning.
   See [Choose a local model](docs/user/models.md); the same guidance is exposed
   by `/api/v1/models`.
-- [ ] Improve Chatbot output hygiene:
+- [deferred] Improve Chatbot output hygiene:
   - strip reasoning wrappers (`</think`) from final answers;
   - never display internal tokens in normal chat;
   - keep raw traces available in the activity panel only.
@@ -215,7 +213,7 @@ This phase makes the first 15 minutes reliable.
   Live validation against the then-recommended local model: the demo's device and database
   questions both passed 10/10; RAG passed 9/10 and web passed 10/10. Recorded in
   the [live benchmark](docs/dev/benchmarks/tool-use-live.md).
-- [ ] No final answer shows raw `</think` or internal reasoning tokens.
+- [deferred] No final answer shows raw `</think` or internal reasoning tokens.
   **Deferred with the output-hygiene task above.**
 - [x] A failed first run gives the user an actionable next step, not a dead end.
   The recovery panel shows the failure, doctor guidance, Retry, model switching
@@ -424,7 +422,7 @@ this only works after the core story and first-run experience are solid.
 - [x] Add a public roadmap review cadence and decision log.
   The roadmap review cadence is weekly/monthly/per release; architecture and
   product decisions are recorded in [the decision log](docs/dev/decision-log.md).
-- [ ] Recruit at least one regular contributor outside the maintainer.
+- [owner] Recruit at least one regular contributor outside the maintainer.
   **Owner action:** requires outreach and people, not repository work.
 - [x] Add a showcase page for real deployments and demos.
   [Showcase](docs/user/showcase.md) includes the reproducible demo, deployable
@@ -435,7 +433,7 @@ this only works after the core story and first-run experience are solid.
 
 - [x] Releases happen on a predictable cadence.
   Monthly target, changelog, release checklist and automated tag validation.
-- [ ] At least 3 external contributors have merged changes.
+- [owner] At least 3 external contributors have merged changes.
   **Owner action pending.** No external contributors can be recruited from inside
   the repository.
 - [x] At least 3 plugin/MCP examples are maintained and tested.
@@ -451,11 +449,6 @@ this only works after the core story and first-run experience are solid.
 These are intentionally **not** near-term priorities. They can be revisited when
 the prerequisites are met.
 
-- **Verified AI-generated tools/agents.** Hard research problem. Approval gates,
-  evaluation and sandboxing now exist (Phase 5); formal verification of generated
-  behaviour remains research, so do not headline “verified” yet.
-- **Python-to-Rust rewrite.** No current plan. Revisit only if profiling shows
-  Python is the bottleneck and the plugin/sensor APIs are stable.
 - **Always-on sensing by default.** Keep sensing explicit, consent-gated and
   per-collector.
 - **Hosted SaaS / multi-tenant cloud.** VIRA is local-first; hosted operation is
@@ -527,8 +520,6 @@ updated when the repository changes.
   key; the whole SQLite file is not application-encrypted.
 - The read-only database MCP tools exist and reject writes, secret columns and
   multiple statements.
-- There is no Rust rewrite plan in the current repository.
-- Verified AI-generated tools/agents are not implemented.
 
 ---
 
@@ -538,14 +529,15 @@ Use this when updating the GitHub description and pinned repository details:
 
 **Description**
 
-> Self-hosted, local-first context and tool server for AI agents: private device
-> signals, memory, MCP tools and a control center.
+> Run AI agents on your own hardware. VIRA gives them a permissioned way to reach
+> your devices, notes and tools — with an audit log and a dashboard you control.
 
 **Topics**
 
-`local-first`, `ai-agents`, `mcp`, `self-hosted`, `privacy`, `ollama`,
-`agent-platform`, `device-telemetry`, `rag`, `workflows`
+`self-hosted`, `local-ai`, `ai-agents`, `ollama`, `mcp`, `privacy`,
+`homelab`, `personal-ai`, `device-management`
 
 **Pinned demo title**
 
-> Ask your local AI about your own devices — private, self-hosted, tool-driven.
+> Ask your local AI about your own devices. It runs on your server, not someone
+> else's.

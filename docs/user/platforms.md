@@ -55,7 +55,7 @@ shasum -a 256 -c checksums.txt    # macOS
 | Battery | Yes | No | Yes | Partial | No | API-dependent |
 | Focus / idle | Yes | No | Yes | Yes | Yes | No |
 | Active window | — | — | X11, Sway, Hyprland, KDE; GNOME via extension | Yes | Yes | No |
-| Notifications | Yes (while running) | In-app only | In-app only | In-app only | In-app only | In-app only |
+| Notifications | Yes, scheduled | Yes, scheduled | Yes while running | Yes, scheduled | Yes, scheduled | While open |
 | Crash diagnostics | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in | Opt-in |
 
 ## macOS support decision
@@ -82,8 +82,12 @@ Known limits:
 - After the first successful connection, VIRA Link shows a one-time **Set up
   your device** screen with two optional permissions.
 - **Notifications** use Android's standard runtime prompt, requested in-app.
-  Native notifications are used for agent results while VIRA Link is running.
-  Delivery while the app is closed needs a configured push relay.
+  VIRA Link schedules a local reminder five minutes before an agent's
+  `next_run_at`. Android, iOS, macOS and Windows hand the schedule to the OS, so
+  it survives the app closing. Linux and web use a foreground timer while VIRA
+  Link is running; the client reports that limitation instead of pretending the
+  reminder is guaranteed after exit. Agent results still arrive over the live
+  stream (and FCM when configured).
 - **Activity insights** (app usage and screen time) are **off by default**.
   Enabling them opens Android's Usage Access page. Android does not allow an app
   to grant this special access itself.

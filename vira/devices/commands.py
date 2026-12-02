@@ -15,6 +15,7 @@ COMMAND_KINDS = {
     "update.check": "Check for a client update",
     "export.request": "Produce a local export",
     "consent.update": "Refresh collector consent state",
+    "focus.start": "Start a focus session",
 }
 
 

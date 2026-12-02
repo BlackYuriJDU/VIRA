@@ -1,5 +1,6 @@
 """Phase 3 security tests: approvals, redaction and cross-user isolation."""
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,10 +14,52 @@ from vira.devices import DeviceService
 from vira.rag import service as rag_service
 from vira.security import approvals
 from vira.security.redaction import REDACTED, redact
+from vira.tooling import BaseTool, StrictModel, ToolContext, ToolError
 from vira.tooling.services import database_query
 from vira.tooling.servers.workspace.tools import WriteFileTool, ReadFileTool
 from vira.tooling.executor import ToolExecutor
 from vira.tooling.registry import ToolRegistry
+
+
+class _AuditInput(StrictModel):
+    text: str = ""
+    token: str = ""
+    api_key: str = ""
+
+
+class _AuditOutput(StrictModel):
+    text: str
+
+
+class _AuditTool(BaseTool):
+    namespace = "audit"
+    name = "record"
+    title = "Audit record"
+    description = "Return a value for audit tests."
+    when_to_use = "Tests."
+    category = "test"
+    tags = ("audit",)
+    input_model = _AuditInput
+    output_model = _AuditOutput
+
+    async def run(self, params: _AuditInput, context: ToolContext) -> _AuditOutput:
+        return _AuditOutput(text=f"processed {params.text} {params.token} {params.api_key}".strip())
+
+
+class _SlowAuditTool(_AuditTool):
+    name = "slow"
+    timeout_seconds = 1
+
+    async def run(self, params: _AuditInput, context: ToolContext) -> _AuditOutput:
+        await asyncio.sleep(2)
+        return _AuditOutput(text="late")
+
+
+class _ErrorAuditTool(_AuditTool):
+    name = "error"
+
+    async def run(self, params: _AuditInput, context: ToolContext) -> _AuditOutput:
+        raise ToolError("audit_failure", "expected failure")
 
 
 def principal_for(user_id: int) -> UserPrincipal:
@@ -127,6 +170,100 @@ class ApprovalTests(unittest.TestCase):
             path="note.txt"))
         self.assertFalse(result.isError, result.content[0].text)
         self.assertIn("hello", result.content[0].text)
+
+
+class ToolCallAuditTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        database.DB_PATH = Path(self.tmp.name) / "audit.sqlite3"
+        database.init_db()
+        auth.create_admin("auditor", "auditpass1")
+        self.user_id = 1
+        self.workspace = Path(self.tmp.name) / "workspace"
+        self.workspace.mkdir()
+        self.registry = ToolRegistry([
+            _AuditTool(), _SlowAuditTool(), _ErrorAuditTool(), WriteFileTool(),
+        ])
+        self.executor = ToolExecutor(
+            self.registry, _AllowAll(), approval_config={"enabled": True})
+        import vira.tooling.context as tool_context
+        self.run_token = tool_context.run_id.set("run-audit")
+        self.workspace_token = tool_context.workspace.set(str(self.workspace))
+        self.addCleanup(tool_context.workspace.reset, self.workspace_token)
+        self.addCleanup(tool_context.run_id.reset, self.run_token)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _row(self, correlation_id: str):
+        return next(
+            row for row in database.list_tool_calls(50)
+            if row["correlation_id"] == correlation_id
+        )
+
+    def _assert_common(self, row, expected_name, expected_status):
+        self.assertEqual(row["tool_name"], expected_name)
+        self.assertEqual(row["status"], expected_status)
+        self.assertEqual(row["agent_id"], "agent-a")
+        self.assertEqual(row["user_id"], self.user_id)
+        self.assertEqual(row["run_id"], "run-audit")
+        self.assertGreaterEqual(row["duration_seconds"], 0)
+
+    def test_executor_audit_matrix_uses_qualified_names_and_redaction(self):
+        results = {}
+        cases = [
+            ("success", "record", {"text": "hello", "token": "top-secret",
+                                   "api_key": "sk-abcdefghijklmnop"},
+             "audit.record", "succeeded"),
+            ("timeout", "audit.slow", {}, "audit.slow", "failed"),
+            ("tool_error", "audit.error", {}, "audit.error", "failed"),
+        ]
+        for name, tool_name, arguments, expected_name, expected_status in cases:
+            with self.subTest(case=name):
+                correlation = f"corr-{name}"
+                results[name] = asyncio.run(self.executor.execute(
+                    tool_name, agent_id="agent-a", caller_user_id=self.user_id,
+                    correlation_id=correlation, **arguments))
+                row = self._row(correlation)
+                self._assert_common(row, expected_name, expected_status)
+                self.assertEqual(json.loads(row["request"]).get("token", None) in (None, REDACTED), True)
+                self.assertNotIn("top-secret", row["request"])
+                self.assertNotIn("sk-abcdefghijklmnop", row["request"])
+                self.assertNotIn("sk-abcdefghijklmnop", row["result"] or "")
+
+        timeout = json.loads(results["timeout"].content[0].text)
+        self.assertEqual(timeout["error"]["code"], "timeout")
+        failure = json.loads(results["tool_error"].content[0].text)
+        self.assertEqual(failure["error"]["code"], "audit_failure")
+
+    def test_approval_denial_is_audited_with_qualified_name_and_redaction(self):
+        correlation = "corr-approval"
+        result = asyncio.run(self.executor.execute(
+            "write_file", agent_id="agent-a", caller_user_id=self.user_id,
+            correlation_id=correlation, path="note.txt",
+            content="sk-abcdefghijklmnop"))
+        self.assertTrue(result.isError)
+        self.assertIn("APPROVAL_REQUIRED", result.content[0].text)
+
+        row = self._row(correlation)
+        self._assert_common(row, "workspace.write_file", "approval_required")
+        self.assertNotIn("sk-abcdefghijklmnop", row["request"])
+        self.assertEqual(json.loads(row["request"])["content"], REDACTED)
+
+    def test_run_timeline_uses_qualified_tool_names(self):
+        from vira.agent_runtime import run_store
+        conversation = database.create_conversation(self.user_id, "Audit")
+        message = database.append_message(conversation, self.user_id, "user", "run")
+        run_id = database.create_run(conversation, self.user_id, message["id"], None, "c")
+        run_store.append(run_id, "tool_end", {
+            "tool": "workspace.write_file",
+            "params": {"token": "top-secret"},
+            "preview": "Bearer abcdefghijklmnop",
+        })
+        timeline = run_store.timeline(run_id)
+        self.assertEqual(timeline[0]["data"]["tool"], "workspace.write_file")
+        self.assertNotIn("top-secret", str(timeline))
+        self.assertNotIn("abcdefghijklmnop", str(timeline))
 
 
 class RedactionTests(unittest.TestCase):

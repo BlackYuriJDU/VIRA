@@ -204,11 +204,12 @@ class RunRecoveryTests(unittest.TestCase):
 
         from vira.agent_runtime import run_store
         run_store.append(run_id, "tool_end", {
-            "tool": "filesystem", "params": {"token": "secret-value"},
+            "tool": "workspace.write_file", "params": {"token": "secret-value"},
             "preview": "Bearer abcdefghijklmnop",
         })
         timeline = run_store.timeline(run_id)
         text = str(timeline)
+        self.assertEqual(timeline[0]["data"]["tool"], "workspace.write_file")
         self.assertNotIn("secret-value", text)
         self.assertNotIn("abcdefghijklmnop", text)
 

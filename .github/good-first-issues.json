@@ -5,7 +5,7 @@
     "area": "documentation",
     "difficulty": "1–2 hours",
     "files": ["vira/kernel/event_bus.py"],
-    "acceptance": "Every public method and property has a concise docstring; `python3 -m unittest vira.tests.test_event_bus -v` still passes.",
+    "acceptance": "Every public method and property has a concise docstring; `python3 -m pytest vira/tests -q` still passes.",
     "labels": ["good first issue", "documentation"]
   },
   {
@@ -14,7 +14,7 @@
     "area": "testing",
     "difficulty": "half a day",
     "files": ["vira/kernel/event_bus.py"],
-    "acceptance": "New tests cover subscribe, publish, unsubscribe, a wildcard subscriber and a slow subscriber; `python3 -m unittest vira.tests.test_event_bus -v` passes.",
+    "acceptance": "Add `vira/tests/test_event_bus.py` covering subscribe, publish, unsubscribe, a wildcard subscriber and a slow subscriber; `python3 -m unittest vira.tests.test_event_bus -v` passes.",
     "labels": ["good first issue", "testing"]
   },
   {
@@ -52,15 +52,6 @@
     "files": ["client/lib/services/capture/capture_service.dart", "client/test/"],
     "acceptance": "A Flutter unit test asserts permission_denied and unavailable are surfaced without throwing; `flutter test` passes.",
     "labels": ["good first issue", "client", "testing"]
-  },
-  {
-    "id": "docs-link-checker",
-    "title": "Add a docs link checker to CI",
-    "area": "tooling",
-    "difficulty": "half a day",
-    "files": ["scripts/", ".github/workflows/docs.yml"],
-    "acceptance": "A script reports broken relative links in README/docs and fails CI when a new broken link is introduced.",
-    "labels": ["good first issue", "tooling", "documentation"]
   },
   {
     "id": "dashboard-aria-labels",

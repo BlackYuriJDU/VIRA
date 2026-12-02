@@ -120,6 +120,120 @@ class InsightsToolTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def _ingest(self, event_type, payload):
+        import uuid
+        from datetime import datetime, timezone
+        event = {
+            "event_id": str(uuid.uuid4()),
+            "type": event_type,
+            "schema_version": 1,
+            "occurred_at": datetime.now(timezone.utc).isoformat(),
+            "source_component": "test",
+            "payload": payload,
+        }
+        self.ing.ingest_sync(self.device_principal, self.device_id, [event])
+
+    def test_v2_weekly_report_explains_every_recommendation(self):
+        from vira.insights.v2 import build_summary
+
+        self._ingest("device.session.state", {
+            "interactive_ms": 7200000, "unlocks": 60, "interactions": 120})
+        self._ingest("device.focus.state", {
+            "focus_ms": 600000, "distraction_ms": 2400000,
+            "focus_score": 20, "state": "distracted"})
+        self._ingest("device.health.state", {
+            "storage_percent": 93, "warnings": ["Low storage: 93% used"]})
+        self._ingest("device.battery.state", {
+            "level_percent": 10, "charging": False})
+
+        report = build_summary(self.device_id, 7)
+        self.assertEqual(report["version"], 2)
+        self.assertEqual(report["period"], "week")
+        self.assertEqual(report["range"]["days"], 7)
+        self.assertEqual(len(report["daily"]), 7)
+        self.assertEqual(len(report["trends"]["daily"]), 7)
+        self.assertIn("screen_ms", report["comparisons"])
+        self.assertIn("focus_score", report["comparisons"])
+        self.assertTrue(report["recommendations"])
+
+        ids = {item["id"] for item in report["recommendations"]}
+        self.assertTrue({"focus_score_low", "category_dominates", "device_health",
+                         "battery_low"} <= ids)
+
+        for recommendation in report["recommendations"]:
+            evidence = recommendation["evidence"]
+            self.assertEqual(evidence["device_id"], self.device_id)
+            self.assertEqual(evidence["date_from"], report["range"]["from"])
+            self.assertEqual(evidence["date_to"], report["range"]["to"])
+            self.assertTrue(evidence["aggregate"])
+            self.assertTrue(evidence["rows"])
+            self.assertEqual(evidence["source"], "insight_daily")
+            for row in evidence["rows"]:
+                self.assertEqual(row["source"], "insight_daily")
+                self.assertGreaterEqual(row["date"], report["range"]["from"])
+                self.assertLessEqual(row["date"], report["range"]["to"])
+
+    def test_v2_privacy_mode_hides_app_names(self):
+        from vira.insights.v2 import build_summary
+        report = build_summary(self.device_id, 7, include_apps=False)
+        rendered = str(report)
+        self.assertNotIn("Instagram", rendered)
+        self.assertNotIn("VS Code", rendered)
+        self.assertTrue(report["recommendations"])
+
+    def test_feedback_mutes_a_recommendation(self):
+        from vira.insights import store
+        from vira.insights.v2 import build_summary
+
+        self._ingest("device.focus.state", {
+            "focus_ms": 600000, "distraction_ms": 2400000,
+            "focus_score": 20, "state": "distracted"})
+        before = build_summary(self.device_id, 7, user_id=1)
+        self.assertIn("focus_score_low", {item["id"] for item in before["recommendations"]})
+
+        feedback = store.record_feedback(
+            1, "focus_score_low", False, device_id=self.device_id,
+            note="I do not want this suggestion")
+        self.assertTrue(feedback["muted"])
+
+        after = build_summary(self.device_id, 7, user_id=1)
+        self.assertNotIn("focus_score_low", {item["id"] for item in after["recommendations"]})
+        self.assertEqual(len(store.list_feedback(1, self.device_id)), 1)
+
+    def test_focus_goal_and_approval_gated_action(self):
+        from vira.auth import database
+        from vira.insights import actions, store
+        from vira.insights.v2 import build_summary
+        from vira.security import approvals
+        from vira.devices import commands
+
+        goal = store.upsert_goal(
+            1, device_id=self.device_id, kind="focus", target_minutes=120,
+            focus_windows=[{"weekday": "mon", "start": "09:00", "end": "11:00"}],
+        )
+        self.assertEqual(goal["target_minutes"], 120)
+        report = build_summary(self.device_id, 7, user_id=1)
+        self.assertEqual(report["goals"][0]["id"], goal["id"])
+        self.assertEqual(report["goal_progress"][0]["target_minutes"], 120)
+
+        pending = actions.request_focus_session(
+            1, self.device_id, minutes=25, label="Study", goal_id=goal["id"])
+        self.assertEqual(pending["status"], "approval_required")
+        self.assertIn("approval", pending)
+        audit = database.list_audit_by_type("insight", limit=20)
+        self.assertIn("insight.action.requested", {row["action"] for row in audit})
+
+        approvals.decide(pending["approval"]["id"], True, 1, "approved for test")
+        queued = actions.request_focus_session(
+            1, self.device_id, minutes=25, label="Study", goal_id=goal["id"])
+        self.assertEqual(queued["status"], "queued")
+        self.assertTrue(queued["command"]["id"])
+        self.assertEqual(queued["action"]["status"], "queued")
+        self.assertEqual(
+            commands.list_for_device(self.device_id)[0]["kind"], "focus.start")
+        audit = database.list_audit_by_type("insight", limit=20)
+        self.assertIn("insight.action.queued", {row["action"] for row in audit})
+
     def test_tool_summarises_selected_device(self):
         from vira.tooling import ToolContext
         from vira.tooling.servers.vira_core.tools import ViraInsightsTool

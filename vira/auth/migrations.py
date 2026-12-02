@@ -926,6 +926,83 @@ def _m018_schedule_input(conn: sqlite3.Connection) -> None:
     _add_column(conn, "agent_schedules", "input", "TEXT NOT NULL DEFAULT '{}'")
 
 
+# --------------------------------------------------------------------------- #
+# 019 - attributable tool-call audit rows
+# --------------------------------------------------------------------------- #
+def _m019_tool_call_context(conn: sqlite3.Connection) -> None:
+    _add_column(conn, "tool_calls", "user_id", "INTEGER")
+    _add_column(conn, "tool_calls", "run_id", "TEXT")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_tool_calls_user_created "
+        "ON tool_calls(user_id, created_at)"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 020 - insight feedback, goals and approval-gated actions
+# --------------------------------------------------------------------------- #
+def _m020_insight_feedback_goals_actions(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS insight_feedback (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            device_id TEXT,
+            recommendation_id TEXT NOT NULL,
+            useful INTEGER NOT NULL,
+            muted INTEGER NOT NULL DEFAULT 0,
+            note TEXT,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_insight_feedback_user "
+        "ON insight_feedback(user_id, device_id, created_at)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS insight_goals (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            device_id TEXT,
+            kind TEXT NOT NULL DEFAULT 'focus',
+            target_minutes INTEGER,
+            daily_limit_minutes INTEGER,
+            focus_windows TEXT NOT NULL DEFAULT '[]',
+            quiet_hours TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_insight_goals_user "
+        "ON insight_goals(user_id, device_id, updated_at)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS insight_actions (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            device_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            payload TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL,
+            approval_id TEXT,
+            command_id TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_insight_actions_user "
+        "ON insight_actions(user_id, device_id, created_at)"
+    )
+
+
 MIGRATIONS: List[Tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "users_public_id_and_status", _m001_users),
     (2, "devices_credentials_access_events", _m002_devices),
@@ -945,6 +1022,8 @@ MIGRATIONS: List[Tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (16, "workspaces", _m016_workspaces),
     (17, "agent_schedules_and_notification_delivery", _m017_agent_schedules),
     (18, "agent_schedule_input", _m018_schedule_input),
+    (19, "tool_call_context", _m019_tool_call_context),
+    (20, "insight_feedback_goals_actions", _m020_insight_feedback_goals_actions),
 ]
 
 

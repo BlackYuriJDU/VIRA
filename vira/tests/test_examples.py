@@ -1,8 +1,10 @@
 """Complete plugin and MCP examples must load, register and actually work."""
 import asyncio
 import json
+import re
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -90,6 +92,58 @@ class ExamplePluginTests(unittest.TestCase):
         result = asyncio.run(listing.execute())
         self.assertFalse(result.isError)
         self.assertIn("Data-Intensive", result.content[0].text)
+
+    def test_documented_plugin_sdk_example_is_executable(self):
+        """The code in docs/dev/plugin-sdk.md must load as a real plugin."""
+        doc = (ROOT / "docs" / "dev" / "plugin-sdk.md").read_text(encoding="utf-8")
+        blocks = re.findall(r"```python\n(.*?)```", doc, re.DOTALL)
+        tool_block = next(block for block in blocks if "class ForecastTool" in block)
+        agent_block = next(
+            block for block in blocks
+            if "weather_brief" in block and "register_agent_definition" in block
+        )
+        self.assertIn('namespace = "acme"', tool_block)
+        self.assertIn('name = "forecast"', tool_block)
+        self.assertIn('tools=["acme.forecast"]', agent_block)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir = Path(tmp) / "acme_weather"
+            plugin_dir.mkdir()
+            (plugin_dir / "vira-plugin.json").write_text(json.dumps({
+                "id": "acme.weather",
+                "name": "Weather Tools",
+                "version": "1.2.0",
+                "api_version": "1",
+                "description": "Weather lookup and forecasts.",
+                "entrypoint": "plugin.py:WeatherPlugin",
+                "permissions": ["tools.register", "agents.register"],
+            }), encoding="utf-8")
+            (plugin_dir / "plugin.py").write_text(
+                tool_block
+                + "\nfrom vira.plugins.api import Plugin\n\n"
+                + "class WeatherPlugin(Plugin):\n"
+                + "    async def setup(self, ctx):\n"
+                + "        ctx.register_tool(ForecastTool())\n"
+                + textwrap.indent(agent_block, "        ")
+                + "\n",
+                encoding="utf-8",
+            )
+
+            manager = PluginManager(str(tmp), kernel=self.kernel, config=None)
+            try:
+                asyncio.run(manager.load_plugins())
+                registry = self.kernel.agent_orchestrator.tool_registry
+                self.assertIn("acme.forecast", registry.list())
+                result = asyncio.run(registry.get("acme.forecast").execute(city="Pune"))
+                payload = json.loads(result.content[0].text)
+                self.assertTrue(payload["ok"])
+                self.assertEqual(payload["data"]["text"], "Sunny in Pune")
+
+                definitions = load_definitions()
+                self.assertIn("weather_brief", definitions)
+                self.assertEqual(definitions["weather_brief"].tools, ["acme.forecast"])
+            finally:
+                asyncio.run(manager.stop_all())
 
     def test_focus_budget_tool_and_event(self):
         asyncio.run(self.manager.load_plugins())

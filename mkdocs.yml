@@ -77,6 +77,7 @@ nav:
           - Database tools: dev/architecture/database-tools.md
       - Agent and tool platform: dev/agent-platform.md
       - Good first issues: dev/good-first-issues.md
+      - External validation kit: dev/external-validation.md
       - Release process: dev/releases.md
       - Decision log: dev/decision-log.md
       - Plugin SDK: dev/plugin-sdk.md
@@ -91,6 +92,7 @@ nav:
           - Wayland sensor design: dev/designs/wayland-sensor.md
       - Security:
           - Threat model: dev/security/threat-model.md
+          - Operational alerting: dev/runbooks/alerting.md
           - Backup and restore drill: dev/runbooks/backup-restore.md
       - Benchmarks:
           - Tool-use benchmark: dev/benchmarks/tool-use.md
@@ -99,6 +101,7 @@ nav:
           - Research basis: dev/evaluations/research-basis.md
       - Roadmap:
           - Product roadmap: roadmap.md
+          - Execution roadmap: dev/roadmap/execution.md
           - Server roadmap: dev/roadmap/server.md
           - Client roadmap: dev/roadmap/client.md
           - Agent roadmap: dev/roadmap/agents.md

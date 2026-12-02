@@ -117,6 +117,28 @@ curl -s -X POST http://localhost:8000/api/v1/agent-schedules \
        "timezone": "Asia/Kolkata", "input": {"mode": "weekly"}}'
 ```
 
+### Feedback, goals and approved actions
+
+The v2 insight report supports the full loop:
+
+```text
+GET  /api/v1/insights/v2/summary?device_id=...&days=7
+POST /api/v1/insights/v2/feedback
+GET  /api/v1/insights/v2/goals
+PUT  /api/v1/insights/v2/goals
+POST /api/v1/insights/v2/actions/focus-session
+GET  /api/v1/insights/v2/actions
+```
+
+- Marking a recommendation `useful: false` mutes it from later reports
+  (`muted: true` by default). Feedback is scoped to the user and optional device.
+- A focus goal stores a target duration, optional daily limit, focus windows and
+  quiet hours. The report returns `goal_progress` with the achieved minutes and
+  the date range it covers.
+- Requesting a focus session always creates a single-use approval. Approve it in
+  the normal approval queue, call the same endpoint again, and the server queues a
+  `focus.start` command to the device. Request and queue events are audited.
+
 Quiet hours are applied by the scheduler, so a check-in or break reminder never
 fires during the user’s quiet window.
 
@@ -329,8 +351,8 @@ or webhook for cross-process delivery.
 
 ### External delivery
 
-External delivery uses a JSON webhook or a push provider. Two push modes are
-supported:
+External delivery uses a JSON webhook or a push provider. Push defaults to
+`none` for a local install. Two delivery modes are supported:
 
 - `push_provider: "relay"` forwards `{tokens, notification}` to a gateway.
 - `push_provider: "fcm"` sends directly through Firebase Cloud Messaging HTTP v1
@@ -342,7 +364,7 @@ notifications:
   webhook_url: "https://notify.example.com/vira"
   webhook_timeout_seconds: 10
   max_attempts: 3
-  push_provider: "fcm"                 # relay | fcm
+  push_provider: "fcm"                 # none | relay | fcm
   push_relay_url: ""
   push_relay_token: ""
   push_timeout_seconds: 10

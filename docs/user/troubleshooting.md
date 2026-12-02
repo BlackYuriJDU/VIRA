@@ -15,8 +15,13 @@ python -m vira doctor --json
 ```
 
 It checks Docker and Compose, Ollama reachability, the selected model and its
-context size, port conflicts, the Chatbot agent, database writability and the
-master key. Every warning or failure prints a suggested fix.
+context size, port conflicts, TLS/cookie coherence, the Chatbot agent, database
+writability and the master key. Every warning or failure prints a suggested fix.
+
+The TLS check catches the most common local sign-in problem: `auth.https_only`
+is `true` while the dashboard is opened over plain `http://`, so the browser
+refuses to store the `Secure` session cookie. Keep `auth.https_only: false` for
+local HTTP, or set it to `true` and open the HTTPS URL behind a trusted proxy.
 
 If the Chatbot is slow or makes poor tool choices, read
 [Choose a local model](models.md) before concluding the server is broken.

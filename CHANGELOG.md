@@ -6,6 +6,12 @@ All notable changes to VIRA are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing yet.
+
+## [0.7.0] - 2026-12-02
+
 ### Added
 
 - Pydantic-first tool contract with typed input/output models, metadata,
@@ -14,8 +20,37 @@ All notable changes to VIRA are documented here. The format follows
   `tool_search`, `tool_describe` and per-agent allow/deny/pinned policies.
 - New domain servers and qualified tools for `web`, `runtime`, `workspace`,
   `database` and `vira`, with manifests and stdio entrypoints.
-- Removed the legacy `vira.tools` package; agents, plugins, generated tools and
-  MCP servers now use the new tooling contract and qualified names exclusively.
+- Insight API v2 with daily/weekly ranges, trends, comparisons, explainable
+  recommendations, feedback, focus goals and approval-gated focus actions.
+- Scheduled local agent reminders in VIRA Link, with OS scheduling on
+  Android/iOS/macOS/Windows and honest foreground delivery on Linux/web.
+- Operational alerts for outbox/job backlogs, credential expiry, agent failures,
+  ingest anomalies, disk pressure and database size, with runbook links.
+- `vira doctor` config-key, access-provider, notification-provider and TLS/cookie
+  coherence checks.
+- Deterministic 43-query tool-selection evaluation with top-1/top-3 metrics.
+- Qualified-tool-name guard, tool contract conformance matrix, docs link checker,
+  external validation kit, cross-user fuzz tests and accessibility smoke checks.
+
+### Changed
+
+- The shipped config is local-safe by default: `auth.https_only: false`,
+  `access.provider: auto`, blank Cloudflare hostname and `push_provider: none`.
+- MCP connections now have bounded initialization/operation timeouts, reconnect
+  once after a crash and return a structured retryable error.
+- Tool-call audit rows record qualified names, user, run, duration and redacted
+  arguments/results.
+- The removed `vira.tools` package is gone; agents, plugins, generated tools and
+  MCP servers use the new tooling contract and qualified names exclusively.
+
+### Fixed
+
+- Restored the sandbox approval test to qualified tool names and made its
+  destructive-tool assertion real.
+- Removed stale tool paths, unqualified names and outdated claims from first-read
+  documentation.
+- Chat now has a skip link and the accessibility smoke checks cover language,
+  headings, alt text, control names, tab order and focus styles.
 
 ## [0.6.1] - 2026-11-22
 

@@ -5,19 +5,26 @@ The canonical product roadmap lives at the repository root:
 **[ROADMAP.md](https://github.com/Vishalsng112/VIRA/blob/main/ROADMAP.md)**
 
 It defines the maturity phases, acceptance criteria, deferred research and
-success metrics. The subsystem roadmaps remain here for implementation detail:
+success metrics. The task-level work queue is the
+[execution roadmap](dev/roadmap/execution.md); agents and contributors should
+pick tasks from there. Subsystem roadmaps hold implementation detail:
 
+- [Execution roadmap](dev/roadmap/execution.md) — concrete tasks, acceptance
+  tests and dependencies
 - [Server roadmap](dev/roadmap/server.md)
 - [Client roadmap](dev/roadmap/client.md)
 - [Agent roadmap](dev/roadmap/agents.md)
 
-## Current priority: Phase 1 — Positioning and proof
+## Current priority: P0 — Green baseline and migration truth
 
-The immediate goal is a clear public story and a reproducible five-minute demo:
+The product phases are complete enough to stop treating positioning as the next
+engineering task. The immediate work is to finish the Pydantic-first tooling
+migration cleanly:
 
-1. Say what VIRA is today, who it is for, and what is not built yet.
-2. Prove the working path with a real Chatbot + tool + read-only database demo.
-3. Publish the security and privacy evidence.
-4. Keep the roadmap and repository metadata in sync.
+1. Fix the remaining failing test and make the approval boundary explicit.
+2. Make the shipped configuration safe for a local first run.
+3. Remove stale pre-migration paths and tool names from first-read docs.
+4. Prove every domain MCP server works over real stdio.
 
-See [Five-minute proof](user/demo.md) and [Security overview](user/security.md).
+See the [execution roadmap](dev/roadmap/execution.md) for the exact task list. The [five-minute proof](user/demo.md) and
+[security overview](user/security.md) remain the user-facing evidence.

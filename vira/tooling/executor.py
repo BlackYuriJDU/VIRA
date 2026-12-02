@@ -8,6 +8,7 @@ from vira.auth import database
 from vira.tooling.contract import BaseTool, ToolContext, text_result
 from vira.tooling.registry import ToolRegistry
 from vira.tooling import context as tool_context
+from vira.security.redaction import redact
 from vira import security
 
 
@@ -36,11 +37,14 @@ class ToolExecutor:
         error: Optional[str] = None,
         correlation_id: Optional[str] = None,
         agent_id: Optional[str] = None,
+        user_id: Optional[int] = None,
+        run_id: Optional[str] = None,
     ) -> None:
+        serialized = self._serialize(result) if result is not None else None
         database.record_tool_call(
             tool_name,
-            request,
-            self._serialize(result) if result is not None else None,
+            redact(request or {}),
+            redact(serialized) if serialized is not None else None,
             status,
             allowed,
             action,
@@ -48,7 +52,20 @@ class ToolExecutor:
             error=error,
             correlation_id=correlation_id,
             agent_id=agent_id,
+            user_id=user_id if user_id is not None else tool_context.caller_user_id.get(),
+            run_id=run_id if run_id is not None else tool_context.run_id.get(),
         )
+
+    def _canonical_name(self, requested: str, tool) -> str:
+        """Record the registered qualified name even when called by a short alias."""
+        if requested in self._registry._tools:
+            return requested
+        for key, candidate in self._registry._tools.items():
+            if candidate is tool:
+                return key
+        if isinstance(tool, BaseTool):
+            return type(tool).qualified_name()
+        return requested
 
     async def execute(
         self,
@@ -84,7 +101,8 @@ class ToolExecutor:
                     is_error=True,
                 )
                 self._record(tool_name, kwargs, result, "ambiguous", False, required_action,
-                             started, correlation_id=correlation_id, agent_id=agent_id)
+                             started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
                 return result
 
         if tool is None:
@@ -93,9 +111,11 @@ class ToolExecutor:
                 is_error=True,
             )
             self._record(tool_name, kwargs, result, "not_found", False, required_action,
-                         started, correlation_id=correlation_id, agent_id=agent_id)
+                         started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
             return result
 
+        record_name = self._canonical_name(tool_name, tool)
         if required_action is None:
             actions = list(getattr(tool.permissions, "actions", []) or [])
             required_action = next(
@@ -108,8 +128,9 @@ class ToolExecutor:
                 f"Permission denied: '{tool_name}' does not allow '{required_action}'",
                 is_error=True,
             )
-            self._record(tool_name, kwargs, result, "denied", False, required_action,
-                         started, correlation_id=correlation_id, agent_id=agent_id)
+            self._record(record_name, kwargs, result, "denied", False, required_action,
+                         started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
             return result
 
         # MCP tools are additionally governed by server allow-list policies.
@@ -132,32 +153,34 @@ class ToolExecutor:
                         "for this caller.",
                         is_error=True,
                     )
-                    self._record(tool_name, kwargs, result, "denied", False, required_action,
-                                 started, correlation_id=correlation_id, agent_id=agent_id)
+                    self._record(record_name, kwargs, result, "denied", False, required_action,
+                                 started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
                     return result
 
-        if self._security and not self._security.authorize(f"tool.execute.{tool_name}"):
+        if self._security and not self._security.authorize(f"tool.execute.{record_name}"):
             result = text_result(
                 f"Permission denied by security manager for '{tool_name}'",
                 is_error=True,
             )
-            self._record(tool_name, kwargs, result, "denied", False, required_action,
-                         started, correlation_id=correlation_id, agent_id=agent_id)
+            self._record(record_name, kwargs, result, "denied", False, required_action,
+                         started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
             return result
         permission_allowed = True
 
         # Destructive local actions require a human approval. Approved requests
         # are single-use and matched on the exact tool/action/arguments tuple.
         reason = security.approval_reason(
-            tool_name, required_action, kwargs, self._approval_config)
+            record_name, required_action, kwargs, self._approval_config)
         if reason:
             approved = security.find_approved(
-                caller_user_id, tool_name, required_action,
+                caller_user_id, record_name, required_action,
                 {k: v for k, v in kwargs.items() if k != "user_id"},
             )
             if not approved:
                 request = security.request_approval(
-                    tool_name, required_action,
+                    record_name, required_action,
                     {k: v for k, v in kwargs.items() if k != "user_id"},
                     user_id=caller_user_id,
                     agent_id=agent_id,
@@ -171,9 +194,9 @@ class ToolExecutor:
                     f"the same tool again. approval_id={request.get('id')}",
                     is_error=True,
                 )
-                self._record(tool_name, kwargs, result, "approval_required", False,
+                self._record(record_name, kwargs, result, "approval_required", False,
                              required_action, started, correlation_id=correlation_id,
-                             agent_id=agent_id)
+                             agent_id=agent_id, user_id=caller_user_id)
                 logger.info("Approval required for {} ({}): {}",
                             tool_name, caller_user_id, request.get("id"))
                 return result
@@ -182,7 +205,7 @@ class ToolExecutor:
             # Tools that work on agent-scoped resources need the caller identity.
             tool_kwargs = dict(kwargs)
             if agent_id is not None and (
-                    tool_name == "workspace.sandbox"
+                    record_name == "workspace.sandbox"
                     or getattr(tool, "wants_agent_id", False)):
                 tool_kwargs["agent_id"] = agent_id
             if isinstance(tool, BaseTool):
@@ -202,12 +225,14 @@ class ToolExecutor:
             else:
                 result = await tool.execute(**tool_kwargs)
             status = "failed" if getattr(result, "isError", False) else "succeeded"
-            self._record(tool_name, kwargs, result, status, permission_allowed, required_action,
-                         started, correlation_id=correlation_id, agent_id=agent_id)
+            self._record(record_name, kwargs, result, status, permission_allowed, required_action,
+                         started, correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
             return result
         except Exception as exc:
-            self._record(tool_name, kwargs, None, "failed", permission_allowed, required_action,
-                         started, error=str(exc), correlation_id=correlation_id, agent_id=agent_id)
+            self._record(record_name, kwargs, None, "failed", permission_allowed, required_action,
+                         started, error=str(exc), correlation_id=correlation_id, agent_id=agent_id,
+                             user_id=caller_user_id)
             raise
 
     def list_tools(self) -> List[str]:

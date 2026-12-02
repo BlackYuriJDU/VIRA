@@ -44,6 +44,84 @@ class DoctorCheckTests(unittest.TestCase):
             self.assertEqual(doctor.check_config(str(path)).status, "ok")
             self.assertEqual(doctor.check_config(str(Path(tmp) / "missing.yaml")).status, "fail")
 
+    def test_config_key_schema(self):
+        clean = {"auth": {"https_only": False}, "agents": [{"config": {"anything": 1}}]}
+        self.assertEqual(doctor.check_config_keys(clean).status, "ok")
+
+        unknown = doctor.check_config_keys({
+            "auth": {"https_only": False, "typo_key": 1},
+            "sensors": [{"name": "x", "future_sensor_key": True}],
+        })
+        self.assertEqual(unknown.status, "warn")
+        self.assertIn("auth.typo_key", unknown.detail)
+
+    def test_access_provider_coherence(self):
+        self.assertEqual(doctor.check_access({"access": {"provider": "auto"}}).status, "ok")
+        self.assertEqual(
+            doctor.check_access({"access": {"provider": "cloudflare"}}).status, "warn")
+        self.assertEqual(
+            doctor.check_access({"access": {"provider": "custom", "public_url": ""}}).status,
+            "warn")
+        self.assertEqual(
+            doctor.check_access({"access": {"provider": "cloudflare",
+                                            "cloudflare": {"hostname": "vira.example.com"}}}).status,
+            "ok")
+        self.assertEqual(
+            doctor.check_access({"access": {"provider": "nope"}}).status, "warn")
+
+    def test_notification_provider_coherence(self):
+        self.assertEqual(
+            doctor.check_notifications({"notifications": {"push_provider": "none"}}).status,
+            "ok")
+        relay = doctor.check_notifications({"notifications": {"push_provider": "relay"}})
+        self.assertEqual(relay.status, "warn")
+        self.assertIn("push_relay_url", relay.summary)
+        self.assertEqual(
+            doctor.check_notifications({"notifications": {
+                "push_provider": "relay", "push_relay_url": "https://relay.example",
+            }}).status,
+            "ok")
+        self.assertEqual(
+            doctor.check_notifications({"notifications": {"push_provider": "fcm"}}).status,
+            "warn")
+
+    def test_tls_cookie_modes(self):
+        self.assertEqual(
+            doctor.check_tls({"auth": {"https_only": False}}, "http://localhost:8000").status,
+            "ok",
+        )
+        self.assertEqual(
+            doctor.check_tls({"auth": {"https_only": True}}, "https://vira.example.com").status,
+            "ok",
+        )
+        http_with_secure_cookie = doctor.check_tls(
+            {"auth": {"https_only": True}}, "http://localhost:8000")
+        self.assertEqual(http_with_secure_cookie.status, "warn")
+        self.assertIn("auth.https_only", http_with_secure_cookie.fix)
+
+        https_with_insecure_cookie = doctor.check_tls(
+            {"auth": {"https_only": False}}, "https://vira.example.com")
+        self.assertEqual(https_with_insecure_cookie.status, "warn")
+
+        public_https_with_insecure_cookie = doctor.check_tls({
+            "auth": {"https_only": False},
+            "access": {"cloudflare": {"public_url": "https://vira.example.com"}},
+        }, "http://localhost:8000")
+        self.assertEqual(public_https_with_insecure_cookie.status, "warn")
+
+    def test_shipped_config_is_local_safe(self):
+        import yaml
+
+        config_path = Path(__file__).resolve().parents[2] / "config.yaml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        self.assertFalse(config["auth"]["https_only"])
+        self.assertEqual(config["access"]["provider"], "auto")
+        self.assertIsNone(config["access"]["cloudflare"]["public_url"])
+        self.assertIsNone(config["access"]["cloudflare"]["hostname"])
+        self.assertEqual(doctor.check_tls(config, "http://localhost:8000").status, "ok")
+        self.assertEqual(doctor.check_config_keys(config).status, "ok")
+        self.assertEqual(doctor.check_access(config).status, "ok")
+
     def test_model_check_reports_missing_model(self):
         config = {"llm": {"default_model": "wanted:1b",
                           "models": [{"provider": "ollama", "model": "wanted:1b"}]}}
@@ -94,8 +172,9 @@ class DoctorCheckTests(unittest.TestCase):
                 report = doctor.run_doctor(str(config), "http://127.0.0.1:9", include_docker=False)
         payload = report.as_dict()
         names = {check["name"] for check in payload["checks"]}
-        self.assertTrue({"configuration", "ollama", "model", "port", "chatbot",
-                         "database", "master_key"} <= names)
+        self.assertTrue({"configuration", "config_keys", "access", "notifications",
+                         "ollama", "model", "port", "tls", "chatbot", "database",
+                         "master_key"} <= names)
         self.assertTrue(report.failed)  # Ollama is unreachable in this test
 
 
