@@ -194,10 +194,8 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tool_calls_user_created "
-            "ON tool_calls(user_id, created_at)"
-        )
+        # The user_id/run_id columns are added by migration 019 for existing
+        # databases. Its index is created there, after the columns exist.
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS conversations (

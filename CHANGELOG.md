@@ -10,6 +10,15 @@ All notable changes to VIRA are documented here. The format follows
 
 - Nothing yet.
 
+## [0.7.4] - 2026-12-02
+
+### Fixed
+
+- Existing databases from 0.7.2 and earlier now upgrade cleanly. The
+  `tool_calls(user_id, created_at)` index is created by migration 019 after its
+  columns are added, instead of during the base schema step. This fixes
+  `sqlite3.OperationalError: no such column: user_id` on startup.
+
 ## [0.7.3] - 2026-12-02
 
 ### Fixed
