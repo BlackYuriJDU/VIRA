@@ -494,7 +494,16 @@ def print_report(report: Report, as_json: bool = False) -> None:
     if report.failed:
         print("  Follow the fixes above, then re-run `python -m vira doctor`.")
     else:
-        print("  No blocking problems found. Open the web console to create the admin account.")
+        try:
+            from vira.auth import auth
+
+            has_admin = auth.admin_exists()
+        except Exception:
+            has_admin = False
+        if has_admin:
+            print("  No blocking problems found. Open the web console and sign in.")
+        else:
+            print("  No blocking problems found. Open the web console to create the admin account.")
 
 
 def main(argv: Optional[List[str]] = None) -> int:

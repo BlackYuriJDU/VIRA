@@ -10,6 +10,21 @@ All notable changes to VIRA are documented here. The format follows
 
 - Nothing yet.
 
+## [0.7.1] - 2026-12-02
+
+### Fixed
+
+- Database tools now resolve a relative SQLite path from the project root, so
+  `database.account_summary`, `database.query` and the five-minute demo work
+  inside the Docker image.
+- `scripts/demo.py` imports the current tooling validator instead of the removed
+  `vira.tools` package.
+- `vira doctor` now says “sign in” instead of “create the admin account” when an
+  admin already exists.
+- README explains that host Ollama must listen on `0.0.0.0:11434`, not only
+  loopback. The demo troubleshooting table no longer references the old e4b
+  default model.
+
 ## [0.7.0] - 2026-12-02
 
 ### Added

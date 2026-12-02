@@ -550,7 +550,8 @@ but cannot complete them.
   needs Apple credentials.
 - `[owner]` **P3-05 — Publish store listings.** Needs Play/App Store accounts.
 - `[x]` **P3-06 — Keep the release cadence and changelog current.** VIRA 0.7.0
-  changelog and release notes are prepared.
+  shipped; 0.7.1 fixes the first-run database and demo issues found in the clean
+  install test.
 
 ---
 

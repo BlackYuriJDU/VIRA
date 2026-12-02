@@ -136,6 +136,11 @@ already installed on the host â€” recommended on macOS for Metal acceleration â€
 docker compose -f compose.host-ollama.yaml up -d --build
 ```
 
+Make sure the host Ollama listens on `0.0.0.0:11434`, not only `127.0.0.1`.
+The system service usually needs `OLLAMA_HOST=0.0.0.0:11434` in its environment;
+the [Docker guide](docs/user/install/docker.md#native-ollama-on-macos--windows)
+has the exact commands.
+
 Full install, server/client, native-Ollama, GPU, backup and troubleshooting
 instructions: **[docs/user/install/docker.md](docs/user/install/docker.md)**.
 
