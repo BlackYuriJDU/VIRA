@@ -101,6 +101,7 @@ class OpenApiContractTests(unittest.TestCase):
             "/api/v1/insights/v2/goals/{goal_id}",
             "/api/v1/insights/v2/actions/focus-session",
             "/api/v1/insights/v2/actions",
+            "/api/v1/setup/self-test",
             "/api/v1/admin/users",
             "/api/v1/admin/jobs",
             "/api/v1/ops/alerts",

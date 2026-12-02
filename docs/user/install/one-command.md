@@ -20,7 +20,7 @@ What it does:
 5. Chooses a model based on available RAM.
 6. Downloads VIRA to `~/vira` (or updates an existing checkout).
 7. Starts VIRA Server, the worker and Ollama.
-8. Pulls the model and prints the dashboard URL.
+8. Pulls the model and opens the dashboard (or prints the URL on a headless host).
 
 Default Ollama mode:
 
@@ -40,7 +40,7 @@ What it does:
 3. Chooses a model based on available RAM.
 4. Downloads VIRA to `%USERPROFILE%\VIRA`.
 5. Starts VIRA Server, the worker and bundled Ollama.
-6. Pulls the model and prints the dashboard URL.
+6. Pulls the model and opens the dashboard.
 
 Docker Desktop may require WSL2 and a reboot on first install. If the installer
 stops, start Docker Desktop, reboot if needed, and run the command again.
@@ -110,7 +110,7 @@ Or download and run with parameters:
 ```
 
 Useful parameters: `-Dir`, `-Port`, `-BindAddress`, `-Model`, `-OllamaMode`,
-`-OllamaUrl`, `-Gpu`, `-NoModel`, `-NoDockerInstall`, `-DryRun`.
+`-OllamaUrl`, `-Gpu`, `-NoModel`, `-NoDockerInstall`, `-NoOpen`, `-DryRun`.
 
 ## After install
 
@@ -120,7 +120,11 @@ Open:
 http://localhost:8000
 ```
 
-Create the administrator account on first visit. Then use:
+Create the administrator account on first visit. The dashboard then shows a
+**Check your setup** card; click **Test my setup** to verify the model, Chatbot,
+tool runtime, database boundary and encryption key without using a terminal.
+
+Then use:
 
 - `/dashboard` — control center
 - `/chat` — chat workspace

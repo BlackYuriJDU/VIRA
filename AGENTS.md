@@ -77,7 +77,7 @@ Run from the repository root unless noted.
 | Client analyze/test | `cd client && flutter analyze && flutter test` |
 | Compose validation | `docker compose config >/dev/null` |
 
-Baseline on `main` (2026-12-02, release 0.7.1): `476 passed`. Re-measure before
+Baseline on `main` (2026-12-02, release 0.7.2): `478 passed`. Re-measure before
 relying on this number.
 
 ## Repository map

@@ -22,6 +22,7 @@ param(
   [switch]$Gpu,
   [switch]$NoModel,
   [switch]$NoDockerInstall,
+  [switch]$NoOpen,
   [switch]$DryRun
 )
 
@@ -298,9 +299,11 @@ Write-Host ""
 Write-Ok "VIRA Server is ready."
 Write-Host ""
 Write-Host "  Web console  http://localhost:$Port"
-Write-Host "  Install dir  $Dir"
-Write-Host "  Logs         cd $Dir; docker compose $($composeFiles -join ' ') logs -f vira worker"
-Write-Host "  Stop         cd $Dir; docker compose $($composeFiles -join ' ') down"
+if (-not $NoOpen) {
+  try { Start-Process "http://localhost:$Port" | Out-Null } catch {}
+}
 Write-Host ""
-Write-Host "Next: open the web console and create the admin account."
-Write-Host "Then install VIRA Link on each device and use http://<server-LAN-IP>:$Port as its server URL."
+Write-Host "Create the admin account, then use the Check your setup card on the dashboard."
+Write-Host "It runs a real tool call and tells you if anything needs fixing."
+Write-Host ""
+Write-Host "Install VIRA Link later on each device and use http://<server-LAN-IP>:$Port as its server URL."

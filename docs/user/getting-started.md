@@ -23,12 +23,14 @@ irm https://raw.githubusercontent.com/Vishalsng112/VIRA/main/scripts/install.ps1
 
 The installer detects your OS, architecture, memory, free disk and GPU, installs
 or checks Docker, chooses a suitable Ollama model, downloads VIRA, starts the
-server and worker, pulls the model and prints the dashboard URL.
+server and worker, pulls the model and opens the dashboard. By default that is
+<http://localhost:8000>; on a headless machine it prints the URL instead.
 
-Open the printed URL — by default <http://localhost:8000> — and create your
-account on first run.
+Create your account on first run. The dashboard then shows a **Check your
+setup** card. Click **Test my setup**; it runs a real tool call and checks the
+model, Chatbot, database boundary and encryption key without a terminal.
 
-Before the first chat, check the whole path:
+If the card reports a problem and you want the full diagnostic:
 
 ```bash
 python -m vira doctor

@@ -150,6 +150,19 @@
           </div>
         </div>
 
+        <section class="card setup-card" id="setup-card">
+          <header class="card-head">
+            <h2>Check your setup</h2>
+            <span class="card-note" id="setup-status">Not tested yet</span>
+          </header>
+          <p class="card-note">Runs a real tool call and checks the model, chatbot, database boundary and master key. No terminal needed.</p>
+          <div class="setup-actions">
+            <button class="btn" id="setup-test-btn" type="button">Test my setup</button>
+            <a class="link" href="/chat" hidden id="setup-open-chat">Open the Chatbot</a>
+          </div>
+          <div id="setup-results" class="setup-results" role="status" aria-live="polite"></div>
+        </section>
+
         <div class="kpis">
           <article class="kpi">
             <span class="kpi-label">Kernel</span>

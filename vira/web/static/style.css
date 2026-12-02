@@ -281,6 +281,18 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .card-head h2 { font-size: var(--text-lg); }
 .card-note { color: var(--faint); font-size: var(--text-sm); }
 .card > :last-child { margin-bottom: 0; }
+.setup-card { margin-bottom: 1rem; border-color: var(--accent-soft); }
+.setup-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
+.setup-results { display: grid; gap: 0.55rem; margin-top: 1rem; }
+.setup-check { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.65rem; align-items: start; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; }
+.setup-check-dot { width: 1.25rem; height: 1.25rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
+.setup-check.ok .setup-check-dot { background: var(--ok-soft); color: var(--ok); }
+.setup-check.warn .setup-check-dot { background: var(--warn-soft); color: var(--warn); }
+.setup-check.fail .setup-check-dot { background: var(--bad-soft); color: var(--bad); }
+.setup-check strong { display: block; font-size: 0.875rem; }
+.setup-check small { color: var(--faint); display: block; margin-top: 0.15rem; }
+.setup-check-fix { color: var(--warn); font-size: 0.78rem; margin-top: 0.25rem; }
+.setup-check-status { color: var(--faint); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .card-foot { padding: 0.7rem 1.35rem; border-top: 1px solid var(--border); color: var(--faint); font-size: 0.75rem; }
 .section-head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.7rem; }
 .link { font-size: 0.8125rem; font-weight: 500; }

@@ -30,6 +30,7 @@ NO_MODEL="${VIRA_NO_MODEL:-0}"
 NO_DOCKER_INSTALL="${VIRA_NO_DOCKER_INSTALL:-0}"
 NO_OLLAMA_INSTALL="${VIRA_NO_OLLAMA_INSTALL:-0}"
 FORCE_GPU="${VIRA_GPU:-0}"
+NO_OPEN="${VIRA_NO_OPEN:-0}"
 
 COLOR=1
 if [ ! -t 1 ] || [ "${NO_COLOR:-}" ]; then COLOR=0; fi
@@ -46,6 +47,22 @@ ok()   { printf '%s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
 warn() { printf '%s!%s %s\n' "$YELLOW" "$RESET" "$*" >&2; }
 die()  { printf '%s✕%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+open_console() {
+  local url="http://localhost:${PORT}"
+  if [ "$NO_OPEN" = "1" ] || [ ! -t 1 ]; then
+    say "Open ${B}${url}${RESET}"
+    return
+  fi
+  if have xdg-open; then
+    xdg-open "$url" >/dev/null 2>&1 &
+    say "Opened ${B}${url}${RESET}"
+  elif have open; then
+    open "$url" >/dev/null 2>&1 &
+    say "Opened ${B}${url}${RESET}"
+  else
+    say "Open ${B}${url}${RESET}"
+  fi
+}
 
 usage() {
   cat <<EOF
@@ -67,6 +84,7 @@ Options:
   --no-model              Do not pull the model
   --no-docker-install     Do not install Docker automatically
   --no-ollama-install     Do not install native Ollama automatically
+  --no-open               Do not open the browser at the end
   --dry-run               Detect and print the plan, change nothing
   --yes                   Non-interactive (accepted for compatibility)
   -h, --help              Show this help
@@ -91,6 +109,7 @@ while [ $# -gt 0 ]; do
     --no-model) NO_MODEL="1"; shift ;;
     --no-docker-install) NO_DOCKER_INSTALL="1"; shift ;;
     --no-ollama-install) NO_OLLAMA_INSTALL="1"; shift ;;
+    --no-open) NO_OPEN="1"; shift ;;
     --dry-run) DRY_RUN="1"; shift ;;
     --yes) :; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -420,13 +439,13 @@ fi
 say ""
 ok "VIRA Server is ready."
 say ""
-say "  ${B}Web console${RESET}  http://localhost:${PORT}"
-say "  ${B}Install dir${RESET}  ${INSTALL_DIR}"
-say "  ${B}Logs${RESET}         cd $INSTALL_DIR && ${DOCKER[*]} compose ${COMPOSE_FILES[*]} logs -f vira worker"
-say "  ${B}Stop${RESET}         cd $INSTALL_DIR && ${DOCKER[*]} compose ${COMPOSE_FILES[*]} down"
+open_console
 say ""
-say "Next: open the web console and create the admin account."
-say "Then install VIRA Link on each device and use http://<server-LAN-IP>:${PORT} as its server URL."
+say "Create the admin account, then use the ${B}Check your setup${RESET} card on the"
+say "dashboard. It runs a real tool call and tells you if anything needs fixing."
+say ""
+say "Install VIRA Link later on each device and use http://<server-LAN-IP>:${PORT}"
+say "as its server URL."
 if [ "$OS_FAMILY" = "linux" ] && [ "$(id -u)" -ne 0 ] && ! docker info >/dev/null 2>&1; then
   say ""
   warn "Docker was used with sudo. Log out and back in (or run 'newgrp docker') to use Docker without sudo."

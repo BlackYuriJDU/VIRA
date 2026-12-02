@@ -10,6 +10,22 @@ All notable changes to VIRA are documented here. The format follows
 
 - Nothing yet.
 
+## [0.7.2] - 2026-12-02
+
+### Added
+
+- A **Check your setup** card on the dashboard. It runs a real tool call and
+  checks the server, configuration, model, Chatbot, database boundary and
+  encryption key. Exposed as `GET /api/v1/setup/self-test`.
+- The one-command installers now open the dashboard when finished (or print the
+  URL on a headless host), so the first thing a new user sees is the setup card.
+
+### Changed
+
+- `docs/user/getting-started.md` and the one-command install guide now describe
+  the browser-based setup check instead of sending new users straight to the
+  terminal.
+
 ## [0.7.1] - 2026-12-02
 
 ### Fixed

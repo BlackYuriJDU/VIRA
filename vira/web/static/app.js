@@ -1703,6 +1703,81 @@
   }
   $("refresh-btn").addEventListener("click", refreshAll);
 
+  /* ---------- guided setup check ---------- */
+  const SETUP_LABELS = {
+    server: "Server",
+    config_keys: "Configuration",
+    access: "Remote access",
+    notifications: "Notifications",
+    tls: "Cookies and TLS",
+    ollama: "Ollama",
+    model: "Model",
+    chatbot: "Chatbot",
+    database: "Database",
+    master_key: "Encryption key",
+    tool_runtime: "Tool call",
+    database_boundary: "Read-only database",
+  };
+  const SETUP_GLYPH = { ok: "✓", warn: "!", fail: "✕", skip: "·" };
+
+  function renderSetupReport(report) {
+    const out = $("setup-results");
+    const checks = report.checks || [];
+    out.innerHTML = checks.map((check) => {
+      const status = ["ok", "warn", "fail", "skip"].includes(check.status) ? check.status : "warn";
+      const label = SETUP_LABELS[check.name] || titleCase(check.name);
+      const fix = check.fix ? `<div class="setup-check-fix">Fix: ${esc(check.fix)}</div>` : "";
+      const detail = check.detail ? `<small>${esc(check.detail)}</small>` : "";
+      return `<div class="setup-check ${status}">
+        <span class="setup-check-dot" aria-hidden="true">${SETUP_GLYPH[status]}</span>
+        <div><strong>${esc(label)}</strong><small>${esc(check.summary || "")}</small>${detail}${fix}</div>
+        <span class="setup-check-status">${status}</span>
+      </div>`;
+    }).join("");
+    const counts = report.counts || {};
+    const status = report.status === "ok" ? "All checks passed" :
+      report.status === "fail" ? "Needs attention" : "Passed with warnings";
+    setText("setup-status", status);
+    $("setup-open-chat").hidden = !report.ok;
+  }
+
+  async function runSetupCheck() {
+    const button = $("setup-test-btn");
+    button.disabled = true;
+    button.textContent = "Testing…";
+    setText("setup-status", "Running checks…");
+    $("setup-open-chat").hidden = true;
+    $("setup-results").innerHTML = '<p class="empty">Running a real tool call and checking the server…</p>';
+    try {
+      const r = await fetchJson("/api/v1/setup/self-test");
+      if (!r.ok || !r.data) {
+        throw new Error(r.data?.detail || `HTTP ${r.status}`);
+      }
+      renderSetupReport(r.data);
+    } catch (err) {
+      setText("setup-status", "Could not run the check");
+      $("setup-results").innerHTML = `<div class="setup-check fail">
+        <span class="setup-check-dot" aria-hidden="true">✕</span>
+        <div><strong>Check failed to start</strong><small>${esc(err.message || err)}</small>
+        <div class="setup-check-fix">Fix: refresh the page, or run <code>python -m vira doctor</code>.</div></div>
+        <span class="setup-check-status">fail</span>
+      </div>`;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Test my setup";
+    }
+  }
+  $("setup-test-btn").addEventListener("click", runSetupCheck);
+  // Run once automatically so a first-time user sees the result, not a button
+  // they have to discover. The button remains available for a manual retry.
+  let setupAutoRan = false;
+  setTimeout(() => {
+    if (!setupAutoRan) {
+      setupAutoRan = true;
+      runSetupCheck();
+    }
+  }, 900);
+
   /* ---------- events ---------- */
   function normPriority(p) { return String(p || "NORMAL").toUpperCase(); }
   function badge(p) {
